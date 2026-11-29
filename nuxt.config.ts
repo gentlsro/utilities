@@ -65,7 +65,6 @@ export default defineNuxtConfig({
         { name: '$date', from: resolve('./shared/utils/$date') },
         { name: '$t', from: resolve('./shared/utils/$t') },
         { name: 'generateUUID', from: resolve('./shared/utils/generate-uuid') },
-        { name: 'isDev', from: resolve('./shared/utils/is-dev') },
 
         // Lodash
         { name: 'get', from: 'lodash-es' },
@@ -100,7 +99,9 @@ export default defineNuxtConfig({
         file: 'en-US_utilities.json',
         dateFormat: 'MM/DD/YYYY',
         currency: 'USD',
-        language: 'English',
+        // (the browser language it matches, as the i18n module detects it; `name` is what a switcher shows)
+        language: 'en-US',
+        name: 'English',
         icon: 'i-emojione:flag-for-united-kingdom',
       },
       {
@@ -108,7 +109,8 @@ export default defineNuxtConfig({
         file: 'cs-CZ_utilities.json',
         dateFormat: 'DD.MM.YYYY',
         currency: 'CZK',
-        language: 'Česky',
+        language: 'cs-CZ',
+        name: 'Česky',
         icon: 'i-emojione:flag-for-czechia',
       },
     ],
