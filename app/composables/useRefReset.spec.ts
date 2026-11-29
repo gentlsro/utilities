@@ -70,7 +70,7 @@ describe('useRefReset without a component instance', () => {
     arrayState.model.value.push({ value: 2 })
     arrayState.syncToParent(undefined, false)
     expect(array).toEqual([{ value: 1 }, { value: 2 }])
-    expect(onSyncToOrigin.mock.calls[0][0]).toBe(array)
+    expect(onSyncToOrigin.mock.calls[0]![0]).toBe(array)
     arrayState.reset()
     expect(arrayState.model.value).toEqual([{ value: 1 }])
     expect(array).toHaveLength(2)
