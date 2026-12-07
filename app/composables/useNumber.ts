@@ -24,7 +24,7 @@ const defaultIntlOptions: Intl.NumberFormatOptions = {
   useGrouping: true,
 }
 
-// Every `useNumber` call resolves the separators, so they are kept per locale
+// Every parse resolves the separators, so they are kept per locale
 const separatorsByLocale = new Map<string, { thousandSeparator: string, decimalSeparator: string }>()
 
 function getSeparators(localeRef?: MaybeRefOrGetter<string>) {
@@ -45,15 +45,10 @@ function getSeparators(localeRef?: MaybeRefOrGetter<string>) {
   return separators
 }
 
-function createNumberUtils(payload: {
-  localeIso?: string
-  separators?: {
-    thousandSeparator: string
-    decimalSeparator: string
-  }
-}) {
-  const { localeIso, separators = { thousandSeparator: '', decimalSeparator: '' } } = payload ?? {}
-
+/**
+ * @param getLocale read on every call, so the functions follow a locale switch
+ */
+function createNumberUtils(getLocale: () => string | undefined) {
   /**
    * Parses a number from a string
    *
@@ -65,6 +60,7 @@ function createNumberUtils(payload: {
       return 0
     }
 
+    const separators = getSeparators(getLocale())
     let result = val
       .replace(new RegExp(escapeRegExp(separators.thousandSeparator), 'g'), '')
       .replace(new RegExp(escapeRegExp(separators.decimalSeparator)), '.')
@@ -90,7 +86,7 @@ function createNumberUtils(payload: {
       return ''
     }
 
-    const usedLocale = options.localeIso || localeIso
+    const usedLocale = options.localeIso || getLocale()
     const usedIntlOptions = options.intlOptions || defaultIntlOptions
 
     if (typeof value === 'string') {
@@ -153,20 +149,15 @@ export function useNumber(options?: { localeIso?: string }) {
   const { localeIso: providedLocaleIso } = options ?? {}
 
   if (providedLocaleIso) {
-    const separators = computed(() => getSeparators(providedLocaleIso))
-
     return {
-      ...createNumberUtils({
-        localeIso: providedLocaleIso,
-        separators: separators.value,
-      }),
-      separators,
+      ...createNumberUtils(() => providedLocaleIso),
+      separators: computed(() => getSeparators(providedLocaleIso)),
       getSeparators,
     }
   }
 
-  const { currentLocale } = useLocale()
-  const separators = computed(() => getSeparators(currentLocale.value.code))
+  const { currentLocaleCode } = useLocale()
+  const separators = computed(() => getSeparators(currentLocaleCode.value))
 
   const summaryMetricOptions = computed(() => {
     return [
@@ -178,10 +169,7 @@ export function useNumber(options?: { localeIso?: string }) {
   })
 
   return {
-    ...createNumberUtils({
-      localeIso: currentLocale.value.code,
-      separators: separators.value,
-    }),
+    ...createNumberUtils(() => currentLocaleCode.value),
     separators,
     summaryMetricOptions,
     getSeparators,
