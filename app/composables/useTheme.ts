@@ -1,9 +1,25 @@
+// Server: the requests (one Nuxt app each) whose HTML already carries the theme class
+const appsWithThemeHead = new WeakSet<object>()
+
 function useThemeState() {
   const prefersDark = usePreferredDark()
   const themeCookie = useCookie<'dark' | 'light' | undefined>('theme', {
     domain: usePreferenceCookieDomain(),
   })
-  const color = computed(() => themeCookie.value ?? getPreferredColor())
+  const nuxtApp = useNuxtApp()
+
+  // Without a cookie the server cannot see the OS preference and renders light: hydration keeps that value, and the
+  // first mount stores the preference in the cookie (see `onMounted`), which re-renders in the preferred theme
+  const color = computed(() => {
+    return themeCookie.value ?? (nuxtApp.isHydrating ? 'light' : getPreferredColor())
+  })
+
+  // The `dark` class must be in the server HTML, otherwise a dark page paints light until it mounts. On the server
+  // every caller gets its own state (no shared composable), so only the request's first caller adds the head entry
+  if (import.meta.server && !appsWithThemeHead.has(nuxtApp)) {
+    appsWithThemeHead.add(nuxtApp)
+    useHead({ htmlAttrs: { class: color } })
+  }
 
   const isDark = computed(() => {
     return color.value === 'dark'

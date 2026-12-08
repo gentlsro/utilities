@@ -25,30 +25,19 @@ describe('useAsyncQueue', () => {
     vi.useRealTimers()
   })
 
-  it('runs items in enqueue order', async () => {
+  it('runs items in enqueue order even when a later one would finish first', async () => {
     await withQueue(async queue => {
       const order: string[] = []
+      // The first item is the slowest, so items run together would finish in reverse
+      const run = (id: string, delay: number) => queue.enqueue({
+        id,
+        fnc: async () => {
+          await new Promise(resolve => setTimeout(resolve, delay))
+          order.push(id)
+        },
+      })
 
-      await Promise.all([
-        queue.enqueue({
-          id: 'first',
-          fnc: async () => {
-            order.push('first')
-          },
-        }),
-        queue.enqueue({
-          id: 'second',
-          fnc: async () => {
-            order.push('second')
-          },
-        }),
-        queue.enqueue({
-          id: 'third',
-          fnc: async () => {
-            order.push('third')
-          },
-        }),
-      ])
+      await Promise.all([run('first', 30), run('second', 15), run('third', 0)])
 
       expect(order).toEqual(['first', 'second', 'third'])
     })

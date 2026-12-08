@@ -10,6 +10,12 @@ export class Day {
 
   useUtc: boolean
 
+  /**
+   * The calendar date (`YYYY-MM-DD`) that counts as today. Without it, today
+   * is read in the zone the code runs in each time `isToday` is read.
+   */
+  today?: string
+
   [key: string]: unknown
 
   get isToday() {
@@ -18,7 +24,7 @@ export class Day {
      * (`utc` days represent UTC dates), while "today" is always the day the
      * user is living in ~ UTC "now" is a different day for part of every day.
      */
-    return this.dateString === $date().format('YYYY-MM-DD')
+    return this.dateString === (this.today ?? $date().format('YYYY-MM-DD'))
   }
 
   get dateValue() {
@@ -46,9 +52,15 @@ export class Day {
       useUtc?: boolean
       holidays?: Record<string, boolean>
       extraObj?: Record<string, unknown>
+
+      /**
+       * Today's calendar date, for a calendar shown in another zone than the
+       * one the code runs in, such as the server's zone while hydrating
+       */
+      today?: string
     } = {},
   ) {
-    const { holidays = {}, extraObj = {}, useUtc = true } = options
+    const { holidays = {}, extraObj = {}, useUtc = true, today } = options
 
     this.dateObj = $date(date, { utc: useUtc })
     this.dateString = this.dateObj.format('YYYY-MM-DD')
@@ -57,6 +69,7 @@ export class Day {
     this.dayOfWeek = this.dateObj.day()
     this.isWeekend = this.dayOfWeek === 0 || this.dayOfWeek === 6
     this.useUtc = useUtc
+    this.today = today
 
     this.isHoliday = !!holidays[this.dateString]
     this.isNotCurrent = !this.dateObj.isBetween(

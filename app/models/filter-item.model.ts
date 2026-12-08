@@ -7,6 +7,9 @@ import { ComparatorEnum } from '$comparatorEnum'
 import type { IItem } from '../../shared/types/item.type'
 import type { ObjectKey } from '../../shared/types/object-key.type'
 
+// Functions
+import { generateUUID } from '../../shared/utils/generate-uuid'
+
 export class FilterItem<T = IItem> {
   id: number | string
   name: string | number | Extract<keyof T, string | number>
@@ -73,7 +76,9 @@ export class FilterItem<T = IItem> {
   }
 
   constructor(obj: Required<Partial<FilterItem<T>>, 'field'>) {
-    this.id = obj.id ?? Date.now() // Sorting purposes
+    // Filters created in the same millisecond must not share an id: they are
+    // edited and removed by it (e.g. in the query builder's column filters)
+    this.id = obj.id ?? generateUUID()
     this.name = obj.name ?? obj.field
     this.field = obj.field
     this.filterField = obj.filterField

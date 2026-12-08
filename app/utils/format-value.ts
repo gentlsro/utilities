@@ -8,6 +8,8 @@ import { predictDataType } from '../functions/predict-data-type'
 import { useDateUtils } from '../composables/useDateUtils'
 import { useNumber } from '../composables/useNumber'
 import { useDuration } from '../composables/useDuration'
+import { parseBool } from './boolean-value'
+import { isSerializedInstant } from '../../shared/utils/is-wall-clock-date'
 
 function handleDefaultFormat(payload: {
   value: any
@@ -20,6 +22,7 @@ function handleDefaultFormat(payload: {
   formatDate: ReturnType<typeof useDateUtils>['formatDate']
   formatTime: ReturnType<typeof useDateUtils>['formatTime']
   useUtc?: boolean
+  timeZone?: string
 }) {
   const {
     value,
@@ -32,6 +35,7 @@ function handleDefaultFormat(payload: {
     formatDate,
     formatTime,
     useUtc,
+    timeZone,
   } = payload
 
   if (_predictDataType) {
@@ -60,18 +64,21 @@ function handleDefaultFormat(payload: {
     case 'date':
     case 'dateSimple':
       if (dateFormat) {
-        return $date(value, { utc: useUtc }).format(dateFormat)
+        const date = $date(value, { utc: useUtc })
+        const isShownInZone = timeZone && !useUtc && isSerializedInstant(value)
+
+        return (isShownInZone ? date.tz(timeZone) : date).format(dateFormat)
       } else {
-        return formatDate(value, 'short')
+        return formatDate(value, 'short', timeZone)
       }
 
     case 'datetime':
     case 'datetimeSimple':
-      return formatDate(value, 'long')
+      return formatDate(value, 'long', timeZone)
 
     case 'fullDateTime':
     case 'fullDateTimeSimple':
-      return formatDate(value, 'shortLongWithSeconds')
+      return formatDate(value, 'shortLongWithSeconds', timeZone)
 
     case 'timestamp':
     case 'timestampSimple':
@@ -79,7 +86,7 @@ function handleDefaultFormat(payload: {
 
     case 'yearMonth':
     case 'yearMonthSimple':
-      return formatDate(value, 'yearMonth')
+      return formatDate(value, 'yearMonth', timeZone)
 
     case 'time':
     case 'timeSimple':
@@ -88,12 +95,17 @@ function handleDefaultFormat(payload: {
     case 'boolean':
     case 'bool':
     case 'booleanSimple':
-    case 'boolSimple':
-      try {
-        return JSON.parse(value) ? $t('general.yes') : $t('general.no')
-      } catch {
+    case 'boolSimple': {
+      // The Table's check and toggle and the boolean editor read the value
+      // with the same rule, so "Yes" never sits beside an empty box.
+      const bool = parseBool(value)
+
+      if (bool === null) {
         return emptyValue
       }
+
+      return bool ? $t('general.yes') : $t('general.no')
+    }
 
     case 'string':
     case 'stringSimple':
@@ -119,6 +131,7 @@ export function formatValue(
     format,
     formatFncByDataType = {},
     useUtc,
+    timeZone,
   } = options
 
   const { formatDate, formatTime } = useDateUtils({ localeIso })
@@ -153,6 +166,7 @@ export function formatValue(
     formatDate,
     formatTime,
     useUtc,
+    timeZone,
   }
 
   const _dataType = options.dataType as keyof typeof formatFncByDataType

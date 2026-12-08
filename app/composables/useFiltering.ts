@@ -1,4 +1,4 @@
-import { ComparatorEnum } from '$comparatorEnum'
+import type { ComparatorEnum } from '$comparatorEnum'
 import type { ExtendedDataType } from '$dataType'
 import utilsConfig from '$utilsConfig'
 
@@ -7,11 +7,12 @@ import type { IItem } from '../../shared/types/item.type'
 
 // Models
 import type { FilterItem } from '../models/filter-item.model'
-import { getDateTypes } from '../utils/data-types'
+import { getDateTypes, getNumberDataTypes } from '../utils/data-types'
 
 // Functions
 import { useText } from './useText'
-import { filterData as filterDataCore } from '../functions/filter-data'
+import { filterData as filterDataCore, handleFilterData } from '../functions/filter-data'
+import { transliterate } from '../utils/transliterate'
 
 type IFilter<T> = Pick<
   FilterItem<T>,
@@ -39,6 +40,7 @@ export function useFiltering() {
       onInvalid?: (filter: any, row: T) => void
       transliterate?: boolean
       useUtc?: boolean
+      timeZone?: string
       dateTypes?: ExtendedDataType[]
     },
   ) => {
@@ -47,6 +49,7 @@ export function useFiltering() {
       onInvalid,
       transliterate = false,
       useUtc,
+      timeZone,
       dateTypes = getDateTypes(),
     } = options ?? {}
 
@@ -59,10 +62,14 @@ export function useFiltering() {
       runAll,
       onInvalid,
       useUtc,
+      timeZone,
       dateTypes,
+      numberTypes: getNumberDataTypes(),
     })
   }
 
+  // The core comparison `filterData` applies to each row, so one value and a
+  // filtered list follow the same rules
   const handleFilter = (
     comparator: ComparatorEnum,
     rowValue: any,
@@ -71,144 +78,21 @@ export function useFiltering() {
     options: {
       transliterate?: boolean
       useUtc?: boolean
+      timeZone?: string
       dateTypes?: ExtendedDataType[]
     } = {},
   ) => {
-    const textFnc = options.transliterate
-      ? transliterate
-      : normalizeText
-
-    const dateTypes = options.dateTypes ?? getDateTypes()
-
-    let valid = true
-    let formattedRowValue = rowValue
-    let formattedValue = value
-
-    if (dataType) {
-      formattedRowValue = parseValue(rowValue, dataType, { dateFormat: 'YYYY-MM-DD', useUtc: options.useUtc })
-      formattedValue = parseValue(value, dataType, { dateFormat: 'YYYY-MM-DD', useUtc: options.useUtc })
-    }
-
-    if (dataType === 'string' || dataType === 'stringSimple') {
-      formattedRowValue = textFnc(formattedRowValue ?? '') || undefined
-      formattedValue = textFnc(formattedValue ?? '') || undefined
-    }
-
-    switch (comparator) {
-      case ComparatorEnum.STARTS_WITH:
-        valid = valid
-          && textFnc((formattedRowValue || '').toString())
-            .startsWith(textFnc((formattedValue || '').toString()))
-        break
-
-      case ComparatorEnum.NOT_STARTS_WITH:
-        valid = valid
-          && !textFnc((formattedRowValue || '').toString())
-            .startsWith(textFnc((formattedValue || '').toString()))
-        break
-
-      case ComparatorEnum.ENDS_WITH:
-        valid = valid
-          && textFnc((formattedRowValue || '').toString())
-            .endsWith(textFnc((formattedValue || '').toString()))
-        break
-
-      case ComparatorEnum.NOT_ENDS_WITH:
-        valid = valid
-          && !textFnc((formattedRowValue || '').toString())
-            .endsWith(textFnc((formattedValue || '').toString()))
-        break
-
-      case ComparatorEnum.GREATER_THAN:
-        valid = valid && formattedRowValue > formattedValue
-        break
-
-      case ComparatorEnum.LESS_THAN:
-        valid = valid && formattedRowValue < formattedValue
-        break
-
-      case ComparatorEnum.GREATER_THAN_OR_EQUAL:
-        valid = valid && formattedRowValue >= formattedValue
-        break
-
-      case ComparatorEnum.LESS_THAN_OR_EQUAL:
-        valid = valid && formattedRowValue <= formattedValue
-        break
-
-      case ComparatorEnum.EQUAL:
-        if (dataType && dateTypes.includes(dataType)) {
-          return $date(rowValue, { utc: options.useUtc }).isSame($date(value, { utc: options.useUtc }), 'day')
-        } else {
-          valid = valid && formattedRowValue === formattedValue
-        }
-
-        break
-
-      case ComparatorEnum.NOT_EQUAL:
-        if (dataType && dateTypes.includes(dataType)) {
-          return !$date(rowValue, { utc: options.useUtc }).isSame($date(value, { utc: options.useUtc }), 'day')
-        } else {
-          valid = valid && formattedRowValue !== formattedValue
-        }
-
-        break
-
-      case ComparatorEnum.IS_EMPTY:
-        valid = valid && (Array.isArray(formattedRowValue) ? !formattedRowValue.length : isNil(formattedRowValue))
-        break
-
-      case ComparatorEnum.NOT_IS_EMPTY:
-        valid = valid && (Array.isArray(formattedRowValue) ? !!formattedRowValue.length : !isNil(formattedRowValue))
-        break
-
-      case ComparatorEnum.CONTAINS:
-        valid = valid
-          && textFnc((formattedRowValue || '').toString())
-            .includes(textFnc((formattedValue || '').toString()))
-        break
-
-      case ComparatorEnum.NOT_CONTAINS:
-        valid = valid
-          && !textFnc((formattedRowValue || '').toString())
-            .includes(textFnc((formattedValue || '').toString()))
-        break
-
-      case ComparatorEnum.IN:
-        valid = valid
-          && textFnc((formattedRowValue || '').toString())
-            .includes(textFnc((formattedValue || '').toString()))
-        break
-
-      case ComparatorEnum.IN_EVERY:
-        valid = valid
-          && Array.isArray(formattedRowValue) && Array.isArray(formattedValue)
-          && formattedValue.length === formattedRowValue.length
-          && formattedValue.every(val => formattedRowValue.includes(val))
-          && formattedRowValue.every(val => formattedValue.includes(val))
-
-        break
-
-      case ComparatorEnum.NOT_IN:
-      case ComparatorEnum.IN_NONE:
-        valid = valid
-          && !textFnc((formattedRowValue || '').toString())
-            .includes(textFnc((formattedValue || '').toString()))
-        break
-
-      case ComparatorEnum.IS:
-        valid = valid && formattedRowValue === formattedValue
-        break
-
-      case ComparatorEnum.NOT_IS:
-        valid = valid && formattedRowValue !== formattedValue
-        break
-
-      default:
-        valid = valid && formattedRowValue === formattedValue
-        break
-    }
-
-    return valid
+    return handleFilterData({
+      comparator,
+      rowValue,
+      value,
+      dataType,
+      textFnc: options.transliterate ? transliterate : normalizeText,
+      useUtc: options.useUtc,
+      timeZone: options.timeZone,
+      dateTypes: options.dateTypes ?? getDateTypes(),
+      numberTypes: getNumberDataTypes(),
+    })
   }
 
   function filterData<T extends IItem = IItem>(
@@ -219,6 +103,8 @@ export function useFiltering() {
     options?: {
       runAll?: boolean
       onInvalid?: (filter: any, row: T) => void
+      /** Zone serialized instants are read in for date filters, see `useDisplayTimeZone` */
+      timeZone?: string
     },
   ) {
     const data = toValue(dataRef)

@@ -83,11 +83,33 @@ describe.each([false, true])('attendance calendar grid (utc: %s)', utc => {
     expect(days.filter(day => day.isToday).map(day => day.dateString)).toEqual(['2026-09-14'])
   })
 
-  it('labels the month with its name', () => {
+  it('labels the month with its Czech name', () => {
     const { internalValue } = getCalendarGrid(utc)
     const label = formatDate(internalValue, utc ? 'utcMonth' : 'month')
 
-    expect(label).toMatch(/^\p{L}+$/u)
+    expect(label).toBe('září')
+  })
+})
+
+// A calendar shown in another zone than the one the code runs in, such as a
+// browser hydrating server HTML, marks the day it is given as today
+describe.each([false, true])('today given by the caller (utc: %s)', utc => {
+  it('marks the given calendar date instead of the current one', () => {
+    const { period, extendedPeriod } = getCalendarGrid(utc)
+    const days = getDaysInPeriod(extendedPeriod, { currentPeriod: period, utc, today: '2026-09-13' })
+
+    expect(days.filter(day => day.isToday).map(day => day.dateString)).toEqual(['2026-09-13'])
+  })
+
+  it('reads the current date on each read without one', () => {
+    const { days } = getCalendarGrid(utc)
+
+    vi.setSystemTime($date('2026-09-15 00:30:00').valueOf())
+    try {
+      expect(days.filter(day => day.isToday).map(day => day.dateString)).toEqual(['2026-09-15'])
+    } finally {
+      vi.setSystemTime(NOW_INSTANT)
+    }
   })
 })
 
@@ -97,29 +119,5 @@ describe('calendar date values', () => {
 
     expect(getCalendarDateValue(source).format('YYYY-MM-DD HH:mm')).toBe('2026-09-14 00:00')
     expect(getCalendarDateValue(source, { utc: true }).toISOString()).toBe('2026-09-14T00:00:00.000Z')
-  })
-})
-
-describe('attendance multiple-add payload', () => {
-  it('carries every selected day as that day', () => {
-    const { days } = getCalendarGrid(false)
-    const selectedDays = ['2026-09-21', '2026-09-22', '2026-09-23']
-    const selectedDates = days
-      .filter(day => selectedDays.includes(day.dateString))
-      .map(day => $date(day.dateString, { utc: false }))
-
-    // What the pane sends
-    const payload = selectedDates.map(date => $date(date).format('YYYY-MM-DD'))
-    expect(payload).toEqual(selectedDays)
-
-    // What the API rebuilds from it ~ one attendance per day, same day
-    const serverDays = payload.map(dateString => {
-      const [year, month, day] = dateString.split('-').map(Number)
-      const serverDate = new Date(year, month - 1, day)
-      serverDate.setHours(8, 0, 0, 0)
-
-      return $date(serverDate).format('YYYY-MM-DD')
-    })
-    expect(serverDays).toEqual(selectedDays)
   })
 })

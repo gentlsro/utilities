@@ -32,11 +32,13 @@ function getSeparators(localeRef?: MaybeRefOrGetter<string>) {
   let separators = separatorsByLocale.get(locale ?? '')
 
   if (!separators) {
-    const helperVal = getNumberFormat(locale).formatToParts(1111.1)
+    // Some locales (pl, es, pt-PT) group only from 5 integer digits, so the
+    // parts are found by type on a number that every grouping locale groups
+    const parts = getNumberFormat(locale, { useGrouping: true }).formatToParts(12345.6)
 
     separators = {
-      thousandSeparator: helperVal[1]!.value,
-      decimalSeparator: helperVal[3]!.value,
+      thousandSeparator: parts.find(part => part.type === 'group')?.value ?? '',
+      decimalSeparator: parts.find(part => part.type === 'decimal')?.value ?? '.',
     }
 
     separatorsByLocale.set(locale ?? '', separators)

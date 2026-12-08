@@ -3,6 +3,7 @@ import utilsConfig from '$utilsConfig'
 
 // Functions
 import { predictDataType } from '../functions/predict-data-type'
+import { isBooleanDataType, parseBool } from './boolean-value'
 
 function handleParseValue(payload: {
   value: any
@@ -23,6 +24,12 @@ function handleParseValue(payload: {
     dataType = predictedDataType
   }
 
+  // The same rule as `filterData` and the Table's check, for `boolean`, `bool`
+  // and their `Simple` variants. A value that is neither stays `undefined`
+  if (isBooleanDataType(dataType)) {
+    return value === 'null' ? null : parseBool(value) ?? undefined
+  }
+
   dataType = dataType?.replace(/Simple$/, '') as ExtendedDataType
 
   switch (dataType) {
@@ -39,19 +46,6 @@ function handleParseValue(payload: {
           ? $date(value, { utc: useUtc }).tz(timezone).format(dateFormat)
           : $date(value, { utc: useUtc }).format(dateFormat)
         : $date(value, { utc: useUtc })
-
-    case 'boolean':
-      if (typeof value === 'boolean') {
-        return value
-      } else if (value === 'true') {
-        return true
-      } else if (value === 'false') {
-        return false
-      } else if (value === 'null') {
-        return null
-      }
-
-      return
 
     case 'string':
     case 'time':

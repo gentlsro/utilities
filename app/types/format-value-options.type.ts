@@ -22,11 +22,18 @@ export type IFormatValueOptions = {
     formatOptions?: IFormatValueOptions & {
       formatFnc?: typeof formatValue
       defaultHandler: () => any
-    }
+    },
   ) => any>>
   localeIso?: string
   predictDataType?: PredictDataTypeOptions
   useUtc?: boolean
+
+  /**
+   * The IANA time zone serialized instants are shown in (see
+   * `isSerializedInstant`), the current one by default. A date string without
+   * a zone is shown as written, and a `Date` or `Dayjs` in the current zone
+   */
+  timeZone?: string
 
   /**
    * The source from where the value is coming from

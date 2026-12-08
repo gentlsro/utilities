@@ -10,6 +10,7 @@ import { DayEnum } from '../enums/day.enum'
 // Functions
 import { removeDatetimeSpaces } from '../functions/remove-datetime-spaces'
 import { getDateTimeFormat } from '../functions/intl-formatters'
+import { isSerializedInstant } from '../../shared/utils/is-wall-clock-date'
 
 // Constants
 import { datetimeFormats } from '../i18n'
@@ -38,6 +39,14 @@ export type IExtendedPeriodOptionsApp = {
   utc?: boolean
 }
 
+function withTimeZone(options?: Intl.DateTimeFormatOptions, timeZone?: string) {
+  return timeZone && !options?.timeZone ? { ...options, timeZone } : options
+}
+
+function inTimeZone(date: Dayjs, timeZone?: string) {
+  return timeZone ? date.tz(timeZone) : date
+}
+
 function createDateUtils(getLocaleIso: () => string) {
   const localeUses24HourTime = () => {
     return (
@@ -49,15 +58,25 @@ function createDateUtils(getLocaleIso: () => string) {
     )
   }
 
+  /**
+   * `timeZone` shows a serialized instant (see `isSerializedInstant`) in that
+   * IANA zone instead of the current one. A format with a zone of its own (the
+   * `utc*` presets) keeps its zone. A string without a zone is shown as
+   * written, and a `Date` or `Dayjs` in the current zone: either may be built
+   * in the zone the code runs in, so moving it would shift it
+   */
   const formatDate = (
     dateRef?: MaybeRefOrGetter<Datetime>,
     options: IDateOptions | DateFormatPreset = 'short',
+    timeZone?: string,
   ) => {
     let date = toValue(dateRef)
 
     if (typeof date === 'string') {
       date = date.trim()
     }
+
+    const shownTimeZone = isSerializedInstant(date) ? timeZone : undefined
 
     // When using a predefined format, we use the corresponding Intl API
     if (typeof options === 'string') {
@@ -70,11 +89,11 @@ function createDateUtils(getLocaleIso: () => string) {
       const isPredefinedFormat = datetimeFormats[options]
 
       if (isPredefinedFormat) {
-        return getDateTimeFormat(getLocaleIso(), datetimeFormats[options])
+        return getDateTimeFormat(getLocaleIso(), withTimeZone(datetimeFormats[options], shownTimeZone))
           .format(parsedDate.valueOf())
           .replace(/(\d{2})\.\s(\d{2})\.\s(\d{4})/g, '$1.$2.$3')
       } else {
-        return parsedDate
+        return inTimeZone(parsedDate, shownTimeZone)
           .format(options)
           .replace(/(\d{2})\.\s(\d{2})\.\s(\d{4})/g, '$1.$2.$3')
       }
@@ -95,8 +114,10 @@ function createDateUtils(getLocaleIso: () => string) {
         typeof outputIntlOptions === 'string'
         && datetimeFormats[outputIntlOptions]
       ) {
-        const formattedDate = getDateTimeFormat(usedLocaleIso, datetimeFormats[outputIntlOptions])
-          .format(parsedDate.valueOf())
+        const formattedDate = getDateTimeFormat(
+          usedLocaleIso,
+          withTimeZone(datetimeFormats[outputIntlOptions], shownTimeZone),
+        ).format(parsedDate.valueOf())
 
         return options?.removeSpaces
           ? removeDatetimeSpaces(formattedDate)
@@ -105,10 +126,10 @@ function createDateUtils(getLocaleIso: () => string) {
 
       // When using an explicit format, we use the dayjs API
       else if (typeof outputIntlOptions === 'string') {
-        return parsedDate.format(outputIntlOptions)
+        return inTimeZone(parsedDate, shownTimeZone).format(outputIntlOptions)
       }
 
-      const formattedDate = getDateTimeFormat(usedLocaleIso, outputIntlOptions)
+      const formattedDate = getDateTimeFormat(usedLocaleIso, withTimeZone(outputIntlOptions, shownTimeZone))
         .format(parsedDate.valueOf())
 
       return options?.removeSpaces
@@ -202,15 +223,22 @@ function createDateUtils(getLocaleIso: () => string) {
 
   const getDaysInPeriod = (
     periodRef: MaybeRefOrGetter<Period>,
-    options: { excludedDays?: DayEnum[], currentPeriod?: Period, utc?: boolean } = {},
+    options: {
+      excludedDays?: DayEnum[]
+      currentPeriod?: Period
+      utc?: boolean
+
+      /** Today's calendar date (`YYYY-MM-DD`), see `Day` */
+      today?: string
+    } = {},
   ) => {
     const period = toValue(periodRef)
-    const { excludedDays, currentPeriod, utc } = options
+    const { excludedDays, currentPeriod, utc, today } = options
     const days: Day[] = []
     let current = period.periodStart
 
     while (current.isSameOrBefore(period.periodEnd)) {
-      const day = new Day(current, currentPeriod || period, { useUtc: !!utc })
+      const day = new Day(current, currentPeriod || period, { useUtc: !!utc, today })
 
       if (!excludedDays?.includes(day.dayOfWeek)) {
         days.push(day)
