@@ -1,54 +1,107 @@
-// Using dayjs/esm build for proper ESM support in Nuxt layers
-// https://github.com/iamkun/dayjs/issues/1765
-import dayjs from 'dayjs/esm'
-import duration from 'dayjs/esm/plugin/duration'
-import customParseFormat from 'dayjs/esm/plugin/customParseFormat'
-import isBetween from 'dayjs/esm/plugin/isBetween'
-import isSameOrAfter from 'dayjs/esm/plugin/isSameOrAfter'
-import isSameOrBefore from 'dayjs/esm/plugin/isSameOrBefore'
-import isoWeek from 'dayjs/esm/plugin/isoWeek'
-import dayOfYear from 'dayjs/esm/plugin/dayOfYear'
-import utc from 'dayjs/esm/plugin/utc'
-import timezone from 'dayjs/esm/plugin/timezone'
-import quarterOfYear from 'dayjs/esm/plugin/quarterOfYear'
-import 'dayjs/esm/locale/en-gb'
-import 'dayjs/esm/locale/cs'
+// `$date` and `$duration` keep dayjs' API on top of Temporal; see `docs/date-migration.md`
 
 // Types
 import type { Datetime } from '../types/datetime.type'
+import type { DateInput, DateOptionType } from '../date/gentl-date'
+import type { DurationUnitsObject, DurationUnitType } from '../date/gentl-duration'
 
-dayjs.extend(duration)
-dayjs.extend(customParseFormat)
-dayjs.extend(isBetween)
-dayjs.extend(isSameOrAfter)
-dayjs.extend(isSameOrBefore)
-dayjs.extend(isoWeek)
-dayjs.extend(dayOfYear)
-dayjs.extend(utc)
-dayjs.extend(timezone)
-dayjs.extend(quarterOfYear)
+// Functions
+import { createDate, GentlDate, isGentlDate } from '../date/gentl-date'
+import { GentlDuration, isDuration } from '../date/gentl-duration'
+import { isUtcZone, localTimeZone, wallToEpoch } from '../date/wall-clock'
 
-export { dayjs }
+export type { DateMode, DateOptionType } from '../date/gentl-date'
+export type { DurationUnitsObject, DurationUnitType } from '../date/gentl-duration'
+export type {
+  ManipulateType,
+  OpUnitType,
+  QUnitType,
+  StartOfUnit,
+  UnitType,
+} from '../date/units'
+export type { GentlDate, GentlDuration }
 
-export function $date(
-  date?: Datetime,
-  format?: dayjs.OptionType & { utc?: boolean },
-  strict?: boolean,
-) {
+/** The date `$date` returns; the name stays for the apps' prop and variable types */
+export type Dayjs = GentlDate
+
+/**
+ * A date, read as dayjs reads it: `undefined` is now, `null` invalid, `'2024-08-19 12:00'` wall-clock time
+ * in the local zone. `{ utc: true }` reads and keeps it in UTC (`{ utc: undefined }` too); a format string,
+ * or several, parses by dayjs' format tokens, and `strict` requires an exact match.
+ */
+export function $date(date?: Datetime, format?: DateOptionType, strict?: boolean) {
   let isUtc = false
 
-  if (typeof format === 'object' && 'utc' in format) {
+  if (typeof format === 'object' && format !== null && !Array.isArray(format) && 'utc' in format) {
     isUtc = format.utc ?? true
   }
 
-  if (isUtc) {
-    // @ts-expect-error - dayjs.utc() is not typed
-    return dayjs.utc(date, format, strict) as Dayjs
-  }
-
-  return dayjs(date, format, strict)
+  return createDate(date, { format, strict, utc: isUtc })
 }
 
-export const $duration = dayjs.duration
+/** A length of time: `$duration(90, 'minute')`, `$duration(5400000)`, `$duration({ hours: 1 })`, `$duration('PT1H')` */
+export function $duration(input?: number | string | DurationUnitsObject, unit?: DurationUnitType) {
+  return new GentlDuration(input, unit)
+}
 
-export type Dayjs = ReturnType<typeof dayjs>
+/**
+ * Wall-clock time in `zone`: `'2024-08-19 12:00'` in Prague. A repeated time (DST fall-back) takes
+ * the earlier instant, a skipped one moves forward. A `Date`, number or date is that instant in `zone`.
+ */
+function tz(input: DateInput, formatOrZone?: string, zone?: string) {
+  const timeZone = zone ?? formatOrZone ?? localTimeZone()
+  const format = zone ? formatOrZone : undefined
+
+  if (typeof input !== 'string') {
+    return createDate(input).tz(timeZone)
+  }
+
+  const wall = createDate(input, { format, utc: true })
+
+  if (!wall.isValid()) {
+    return wall.tz(timeZone)
+  }
+
+  const ms = wallToEpoch(timeZone, {
+    year: wall.year(),
+    month: wall.month(),
+    day: wall.date(),
+    hour: wall.hour(),
+    minute: wall.minute(),
+    second: wall.second(),
+    millisecond: wall.millisecond(),
+  })
+
+  return new GentlDate(ms, isUtcZone(timeZone) ? 'utc' : 'tz', timeZone)
+}
+
+tz.guess = () => localTimeZone()
+
+/**
+ * Stands in for the `dayjs` default export, so code that called `dayjs(...)`, `dayjs.utc`, `dayjs.tz`,
+ * `dayjs.isDayjs` or `dayjs.duration` keeps working; `dayjs.extend` does nothing. New code uses `$date`.
+ */
+export function dayjs(date?: Datetime, format?: DateOptionType, strict?: boolean) {
+  const isUtc = typeof format === 'object' && format !== null && !Array.isArray(format) && !!format.utc
+
+  return createDate(date, { format, strict, utc: isUtc })
+}
+
+dayjs.utc = (date?: Datetime, format?: DateOptionType, strict?: boolean) => createDate(date, { format, strict, utc: true })
+dayjs.tz = tz
+dayjs.unix = (seconds: number) => createDate(seconds * 1000)
+dayjs.isDayjs = (value: unknown): value is GentlDate => {
+  return isGentlDate(value) || !!(value && typeof value === 'object' && '$isDayjsObject' in value)
+}
+dayjs.duration = $duration
+dayjs.isDuration = isDuration
+dayjs.locale = () => 'en'
+dayjs.extend = (..._args: unknown[]) => dayjs
+
+// `dayjs.OptionType` and `dayjs.Dayjs` in the apps' signatures
+// eslint-disable-next-line ts/no-namespace
+export declare namespace dayjs {
+  type OptionType = DateOptionType
+  type Dayjs = GentlDate
+  type ConfigType = Datetime
+}

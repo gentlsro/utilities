@@ -1,4 +1,4 @@
-import type { ManipulateType, OpUnitType } from 'dayjs'
+import type { ManipulateType, OpUnitType } from '../../shared/utils/$date'
 
 // Types
 import type { Period } from '../types/period.type'
