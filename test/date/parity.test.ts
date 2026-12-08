@@ -2,7 +2,7 @@
 import { writeFileSync } from 'node:fs'
 import { afterAll, describe, expect, it } from 'vitest'
 
-import { $date, $duration, dayjs as compat } from '../../shared/utils/$date'
+import { $date, $duration } from '../../shared/utils/$date'
 import { $dateDayjs, $durationDayjs, dayjs } from './reference-dayjs'
 import { KNOWN_DIFFERENCES } from './known-differences'
 
@@ -289,7 +289,7 @@ function compareParsing(zone: string, mismatches: Mismatch[]) {
         mismatches,
         { zone, mode: utc ? 'utc' : 'local', op: '$date(input, format, strict)', input: label },
         run(() => (utc ? (dayjs as any).utc(input, format, strict) : dayjs(input as any, format, strict))),
-        run(() => (utc ? compat.utc(input as any, format, strict) : $date(input as any, format, strict))),
+        run(() => (utc ? $date.utc(input as any, format, strict) : $date(input as any, format, strict))),
       )
     }
   }
@@ -301,7 +301,7 @@ function compareParsing(zone: string, mismatches: Mismatch[]) {
         mismatches,
         { zone: process.env.TZ!, mode: `tz:${zone}`, op: 'dayjs.tz(input, zone)', input },
         run(() => (dayjs as any).tz(input, zone)),
-        run(() => compat.tz(input, zone)),
+        run(() => $date.tz(input, zone)),
       )
     }
   }

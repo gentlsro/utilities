@@ -50,7 +50,7 @@ function pad(value: number | undefined, length: number) {
  * (a 365-day year, a month of 1/12 year). `Temporal.Duration` is not used here, because it rejects
  * fractions and needs a reference date for months, while the apps rely on the fixed sizes.
  */
-export class GentlDuration {
+export class DurationValue {
   $ms = 0
   $d: Partial<Record<DurationPart, number>> = {}
   readonly __v_skip = true
@@ -105,7 +105,7 @@ export class GentlDuration {
   }
 
   private wrap(ms: number) {
-    return new GentlDuration(ms)
+    return new DurationValue(ms)
   }
 
   as(unit: DurationUnitType) {
@@ -128,21 +128,21 @@ export class GentlDuration {
     return value || 0
   }
 
-  add(input: number | GentlDuration | DurationUnitsObject | string, unit?: DurationUnitType, isSubtract?: boolean) {
+  add(input: number | DurationValue | DurationUnitsObject | string, unit?: DurationUnitType, isSubtract?: boolean) {
     let other: number
 
     if (unit) {
       other = (input as number) * unitToMs[toPart(unit)]
-    } else if (input instanceof GentlDuration) {
+    } else if (input instanceof DurationValue) {
       other = input.$ms
     } else {
-      other = new GentlDuration(input).$ms
+      other = new DurationValue(input).$ms
     }
 
     return this.wrap(this.$ms + other * (isSubtract ? -1 : 1))
   }
 
-  subtract(input: number | GentlDuration | DurationUnitsObject | string, unit?: DurationUnitType) {
+  subtract(input: number | DurationValue | DurationUnitsObject | string, unit?: DurationUnitType) {
     return this.add(input, unit, true)
   }
 
@@ -203,7 +203,7 @@ export class GentlDuration {
 
   clone() {
     // An unreadable duration clones to zero, as in dayjs
-    return new GentlDuration(Number.isNaN(this.$ms) ? undefined : this.$ms)
+    return new DurationValue(Number.isNaN(this.$ms) ? undefined : this.$ms)
   }
 
   valueOf() {
@@ -275,6 +275,6 @@ export class GentlDuration {
   }
 }
 
-export function isDuration(value: unknown): value is GentlDuration {
-  return value instanceof GentlDuration
+export function isDuration(value: unknown): value is DurationValue {
+  return value instanceof DurationValue
 }

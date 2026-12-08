@@ -1,22 +1,22 @@
 #!/usr/bin/env node
-// Moves app code from direct dayjs imports to the Temporal-backed `$date` of @gentl/utilities.
+// Moves app code from dayjs to the Temporal-backed `$date` of @gentl/utilities.
 //
 //   node packages/Utilities/scripts/dayjs-to-temporal.mjs <dir>...          dry run: lists the changes
 //   node packages/Utilities/scripts/dayjs-to-temporal.mjs --write <dir>...  applies them
 //
-// `$date(...)` calls need no change. This only rewrites what bypassed `$date`:
-// - `import dayjs from 'dayjs'` (or 'dayjs/esm') is dropped: Nuxt auto-imports the `dayjs` stand-in
-//   from Utilities, which keeps `dayjs(...)`, `dayjs.utc`, `dayjs.tz`, `dayjs.isDayjs` and `dayjs.duration`
-// - dayjs plugin and locale imports and `dayjs.extend(...)` calls are dropped
-// - dayjs types become the Utilities ones: `Dayjs`, `ManipulateType`, `OpUnitType`, `QUnitType` and
-//   `UnitType` keep their names (auto-imported), `ConfigType` becomes `Datetime`, `OptionType`
-//   becomes `DateOptionType`, `dayjs.Dayjs` becomes `Dayjs`
-// - specs and files outside a Nuxt layer (no auto-imports) get `import { dayjs } from '@gentl/utilities/shared/utils/$date'`
-// Files that set dayjs up (old `$date.ts` copies) are left alone and reported for deletion. It also lists
-// what needs a person: plugins the apps never loaded, dayjs internals, aliased imports and global settings.
+// `$date(...)` calls need no change. This rewrites what still says dayjs:
+// - dayjs imports (also plugins and locales) and `dayjs.extend(...)` are dropped
+// - `dayjs(...)` becomes `$date(...)`; `dayjs.utc`, `dayjs.tz` and `dayjs.unix` become `$date.utc`, `$date.tz`
+//   and `$date.unix`; `dayjs.isDayjs` becomes `isDateValue`, `dayjs.duration` `$duration`
+// - the `Dayjs` type (also `dayjs.Dayjs`) becomes `DateValue`, `ConfigType` becomes `Datetime` and `OptionType`
+//   becomes `DateOptionType`; `ManipulateType`, `OpUnitType`, `QUnitType` and `UnitType` keep their names
+// Inside a Nuxt layer (specs too) these names are auto-imported. Files outside a layer get an import from
+// `@gentl/utilities/shared/utils/$date`. In Vue files only the scripts change. Files that set dayjs up (old `$date.ts` copies) are left alone and
+// reported for deletion. It also lists what needs a person: plugins the apps never loaded, dayjs internals,
+// aliased imports, a local variable named `dayjs` and global settings.
 
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
-import { join, relative } from 'node:path'
+import { join, relative, resolve } from 'node:path'
 import process from 'node:process'
 
 const args = process.argv.slice(2)
@@ -30,20 +30,47 @@ if (!roots.length) {
 
 const SKIP_DIRS = new Set(['node_modules', 'dist'])
 const EXTENSIONS = /\.(?:ts|tsx|vue|js|mjs)$/
+const UTILITIES_DATE = '@gentl/utilities/shared/utils/$date'
 
 const TYPE_RENAMES = {
+  Dayjs: 'DateValue',
   ConfigType: 'Datetime',
   OptionType: 'DateOptionType',
 }
+
+/** `dayjs.X(` calls and what they become */
+const CALL_RENAMES = [
+  [/\bdayjs\.isDayjs\(/g, 'isDateValue('],
+  [/\bdayjs\.isDuration\(/g, 'isDuration('],
+  [/\bdayjs\.duration\(/g, '$duration('],
+  [/\bdayjs\.(utc|tz|unix)\b/g, '$$date.$1'],
+  [/\bdayjs\(/g, '$$date('],
+]
+
+const VALUE_NAMES = ['$date', '$duration', 'isDateValue', 'isDuration']
 
 /** Patterns that need a person, with the reason shown in the report */
 const MANUAL = [
   [/\.week\(/, '`.week()` came from dayjs\' weekOfYear plugin, which Utilities never loaded: use `.isoWeek()`'],
   [/\.(?:fromNow|toNow|from|to)\(\s*\$date|humanize\(/, 'relative time (`fromNow`, `humanize`) is not part of `$date`: use `Intl.RelativeTimeFormat`'],
   [/\.\$(?:[dyMDWHmsLux]|offset)\b/, 'dayjs internals (`$d`, `$y`...) do not exist on `$date`: use the public getters'],
-  [/dayjs\.(?:locale|Ls|tz\.setDefault|updateLocale)\(/, 'global dayjs locale or zone settings have no `$date` equivalent: pass the zone with `.tz()`'],
+  [/\bdayjs\.\w+/, 'a dayjs static that `$date` does not have (locale, extend, Ls...): replace it by hand'],
   [/\.locale\(\s*['"](?!en)/, '`.locale()` names come from `Intl`; check month and weekday forms (Czech genitive) where they are shown'],
 ]
+
+const DAYJS_SOURCE = String.raw`['"]dayjs(?:\/esm)?(?:\/index\.js)?['"]`
+const NAMED_IMPORT = new RegExp(String.raw`^import\s+(?:type\s+)?(?:(\w+)\s*,\s*)?\{([^}]*)\}\s+from\s+${DAYJS_SOURCE};?[ \t]*\n`, 'gm')
+const DEFAULT_IMPORT = new RegExp(String.raw`^import\s+(?:\*\s+as\s+)?(\w+)\s+from\s+${DAYJS_SOURCE};?[ \t]*\n`, 'gm')
+const PLUGIN_IMPORT = /^import\s+(?:\w+\s+from\s+)?['"]dayjs\/(?:esm\/)?(?:plugin|locale)\/[^'"]+['"];?[ \t]*\n/gm
+const EXTEND_CALL = /^[ \t]*dayjs\.extend\([^)]*\);?[ \t]*\n/gm
+const UTILITIES_IMPORT = /^(import\s+\{)([^}]*)(\}\s+from\s+['"][^'"]*\/\$date['"])/gm
+const LOCAL_DAYJS = /\b(?:const|let|var|function)\s+dayjs\b|[(,]\s*dayjs\s*[:,)=]/
+
+/** Files that set dayjs up (old `$date.ts` copies, the parity reference): delete them instead of migrating */
+const SETUP_FILE = /(?:^|\/)(?:\$date|dayjs|reference-dayjs)\.[mc]?[jt]s$/
+
+/** The new `$date` itself, its parity suite and this script */
+const OWN_FILE = /\/date\/date-value'|\bclass (?:DateValue|DurationValue)\b|\.\/reference-dayjs'|dayjs-to-temporal/
 
 function* files(dir) {
   for (const entry of readdirSync(dir)) {
@@ -61,9 +88,9 @@ function* files(dir) {
   }
 }
 
-/** Whether the file sits in a Nuxt app or layer, where `dayjs`, `Dayjs` and friends are auto-imported */
+/** Whether the file sits in a Nuxt app or layer, where `$date`, `DateValue` and friends are auto-imported */
 function hasAutoImports(path) {
-  let dir = path
+  let dir = resolve(path)
 
   while (dir.includes('/')) {
     dir = dir.slice(0, dir.lastIndexOf('/'))
@@ -80,12 +107,9 @@ function hasAutoImports(path) {
   return false
 }
 
-const DAYJS_SOURCE = String.raw`['"]dayjs(?:\/esm)?(?:\/index\.js)?['"]`
-const NAMED_IMPORT = new RegExp(String.raw`^import\s+(?:type\s+)?(?:(\w+)\s*,\s*)?\{([^}]*)\}\s+from\s+${DAYJS_SOURCE};?[ \t]*\n`, 'gm')
-const DEFAULT_IMPORT = new RegExp(String.raw`^import\s+(?:\*\s+as\s+)?(\w+)\s+from\s+${DAYJS_SOURCE};?[ \t]*\n`, 'gm')
-
-/** Files that set dayjs up (old `$date.ts` copies, the parity reference): delete them instead of migrating */
-const SETUP_FILE = /(?:^|\/)(?:\$date|dayjs|reference-dayjs)\.[mc]?[jt]s$/
+function usesName(text, name) {
+  return new RegExp(String.raw`(?<![.\w$])${name.replace('$', '\\$')}\b`).test(text)
+}
 
 /**
  * @param {string} source
@@ -93,13 +117,13 @@ const SETUP_FILE = /(?:^|\/)(?:\$date|dayjs|reference-dayjs)\.[mc]?[jt]s$/
  * @param {string[]} notes
  */
 function migrate(source, explicit, notes) {
-  const names = new Set()
+  /** Type names the file imported from dayjs */
+  const importedTypes = new Set()
+  let importedDayjs = false
   let text = source
 
   text = text.replace(NAMED_IMPORT, (_, defaultName, list) => {
-    if (defaultName) {
-      names.add('dayjs')
-    }
+    importedDayjs ||= !!defaultName
 
     for (const item of list.split(',')) {
       const [imported, local] = item.trim().replace(/^type\s+/, '').split(/\s+as\s+/)
@@ -112,58 +136,78 @@ function migrate(source, explicit, notes) {
         notes.push(`imports \`${imported} as ${local}\` from dayjs: rename \`${local}\` by hand`)
       }
 
-      names.add(TYPE_RENAMES[imported] ?? imported)
+      importedTypes.add(imported)
     }
 
     return ''
   })
-
-  // Rename what the file imported from dayjs, and `dayjs.X` everywhere
-  for (const [from, to] of Object.entries(TYPE_RENAMES)) {
-    if (names.has(to)) {
-      text = text.replace(new RegExp(String.raw`(?<![.\w])${from}\b`, 'g'), to)
-    }
-
-    const qualified = new RegExp(String.raw`\bdayjs\.${from}\b`, 'g')
-
-    if (qualified.test(text)) {
-      text = text.replace(qualified, to)
-      names.add(to)
-    }
-  }
 
   text = text.replace(DEFAULT_IMPORT, (_, local) => {
-    names.add('dayjs')
+    importedDayjs = true
 
     if (local !== 'dayjs') {
-      notes.push(`imports dayjs as \`${local}\`: rename it to \`dayjs\` or \`$date\``)
+      notes.push(`imports dayjs as \`${local}\`: rename it to \`$date\``)
     }
 
     return ''
   })
 
-  text = text
-    // Plugin and locale imports: `import utc from 'dayjs/plugin/utc'`, `import 'dayjs/esm/locale/cs'`
-    .replace(/^import\s+(?:\w+\s+from\s+)?['"]dayjs\/(?:esm\/)?(?:plugin|locale)\/[^'"]+['"];?[ \t]*\n/gm, '')
-    // `dayjs.extend(utc)`
-    .replace(/^[ \t]*dayjs\.extend\([^)]*\);?[ \t]*\n/gm, '')
+  text = text.replace(PLUGIN_IMPORT, '').replace(EXTEND_CALL, '')
 
-  if (text !== source) {
-    // Blank lines left where imports were
-    text = text.replace(/^\n+/, '').replace(/\n{3,}/g, '\n\n')
+  // `dayjs(...)` calls: from a dayjs import, or from the auto-imported stand-in `$date.ts` had before
+  if (LOCAL_DAYJS.test(text)) {
+    notes.push('declares its own `dayjs`: its calls were left as they are')
+  } else if (importedDayjs || /\bdayjs[.(]/.test(text)) {
+    for (const [pattern, replacement] of CALL_RENAMES) {
+      text = text.replace(pattern, replacement)
+    }
   }
 
-  if (/\bdayjs\.Dayjs\b/.test(text)) {
-    text = text.replace(/\bdayjs\.Dayjs\b/g, 'Dayjs')
-    names.add('Dayjs')
+  // `Dayjs` and `dayjs.X` everywhere (the old stand-in auto-imported them), the other types where imported
+  for (const [from, to] of Object.entries(TYPE_RENAMES)) {
+    text = text.replace(new RegExp(String.raw`\bdayjs\.${from}\b`, 'g'), to)
+
+    if (from === 'Dayjs' || importedTypes.has(from)) {
+      text = text.replace(new RegExp(String.raw`(?<![.\w$])${from}\b`, 'g'), to)
+    }
   }
 
-  if (explicit && names.size && text !== source) {
-    const values = [...names].filter(name => name === 'dayjs')
-    const types = [...names].filter(name => name !== 'dayjs').map(name => `type ${name}`)
-    const line = `import { ${[...values, ...types].join(', ')} } from '@gentl/utilities/shared/utils/$date'\n`
+  // `import { dayjs } from '.../$date'`: the stand-in is gone, import what replaced it
+  text = text.replace(UTILITIES_IMPORT, (match, open, list, close) => {
+    const specifiers = list.split(',').map(item => item.trim()).filter(Boolean)
 
-    text = line + (text.startsWith('import') ? '' : '\n') + text
+    if (!specifiers.includes('dayjs')) {
+      return match
+    }
+
+    const values = VALUE_NAMES.filter(name => usesName(text, name) && !specifiers.includes(name))
+    const kept = specifiers.filter(item => item !== 'dayjs')
+
+    return `${open} ${[...values, ...kept].join(', ')} ${close}`
+  })
+
+  if (text === source) {
+    return text
+  }
+
+  // Blank lines left where imports were
+  text = text.replace(/^\n+/, '').replace(/\n{3,}/g, '\n\n')
+
+  if (explicit) {
+    const values = VALUE_NAMES.filter(name => usesName(text, name) && !usesName(source, name))
+    const types = [...new Set([...importedTypes].map(name => TYPE_RENAMES[name] ?? name))]
+
+    if (usesName(text, 'DateValue') && !types.includes('DateValue')) {
+      types.push('DateValue')
+    }
+
+    const specifiers = [...values, ...types.map(name => `type ${name}`)]
+
+    if (specifiers.length) {
+      const line = `import { ${specifiers.join(', ')} } from '${UTILITIES_DATE}'\n`
+
+      text = line + (text.startsWith('import') ? '' : '\n') + text
+    }
   }
 
   return text
@@ -177,8 +221,7 @@ for (const root of roots) {
     const source = readFileSync(path, 'utf8')
     const name = relative(process.cwd(), path)
 
-    // Skips the new `$date` itself (and this script)
-    if (!/dayjs|Dayjs/.test(source) || /\bGentl(?:Date|Duration)\b|dayjs-to-temporal/.test(source)) {
+    if (!/dayjs|Dayjs/.test(source)) {
       continue
     }
 
@@ -187,10 +230,19 @@ for (const root of roots) {
       continue
     }
 
+    if (OWN_FILE.test(source) || /[/\\]test[/\\]date[/\\]/.test(path)) {
+      continue
+    }
+
     const fileNotes = []
-    // Specs and code outside a Nuxt layer get an explicit import
-    const explicit = !hasAutoImports(path) || /\.(?:spec|test)\.[jt]s$/.test(path)
-    const result = migrate(source, explicit, fileNotes)
+    // Code outside a Nuxt layer gets an explicit import; specs run with the layer's auto-imports
+    const explicit = !hasAutoImports(path)
+    // In a Vue file only the scripts change; the template keeps its text
+    const result = path.endsWith('.vue')
+      ? source.replace(/(<script\b[^>]*>\n?)([\s\S]*?)(<\/script>)/g, (_, open, code, close) => {
+          return open + migrate(code, explicit, fileNotes) + close
+        })
+      : migrate(source, explicit, fileNotes)
 
     fileNotes.forEach(note => notes.push(`${name}: ${note}`))
 
