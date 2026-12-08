@@ -66,14 +66,13 @@ export default defineNuxtConfig({
         { name: '$t', from: resolve('./shared/utils/$t') },
         { name: 'generateUUID', from: resolve('./shared/utils/generate-uuid') },
 
-        // Lodash
-        { name: 'get', from: 'lodash-es' },
-        { name: 'set', from: 'lodash-es' },
-        { name: 'isNil', from: 'lodash-es' },
-        { name: 'pick', from: 'lodash-es' },
-        { name: 'omit', from: 'lodash-es' },
-        { name: 'isEmpty', from: 'lodash-es' },
-        { name: 'isEqual', from: 'lodash-es' },
+        // Object helpers (native)
+        ...['get', 'set', 'has', 'toPath', 'pick', 'omit', 'isNil', 'isEmpty', 'isPlainObject'].map(name => ({
+          name,
+          from: resolve('./shared/utils/object-path'),
+        })),
+        { name: 'isEqual', from: resolve('./shared/utils/is-equal') },
+        { name: 'merge', from: resolve('./shared/utils/merge') },
       ],
     },
 

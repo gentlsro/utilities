@@ -28,6 +28,19 @@ const EXCLUDED_KEYS = [
   'commit',
   'head',
   'mergeWith',
+
+  // Native helpers in `shared/utils` (lodash is being removed)
+  'get',
+  'set',
+  'toPath',
+  'pick',
+  'omit',
+  'isNil',
+  'isEmpty',
+  'isEqual',
+  'isPlainObject',
+  'has',
+  'merge',
 ]
 
 export default defineNuxtModule({
