@@ -1,5 +1,5 @@
 import { useRuntimeConfig } from 'nitropack/runtime'
-import { isNil } from 'lodash-es'
+import { isNil } from '../../shared/utils/object-path'
 import type { ExtendedDataType } from '$dataType'
 
 // Utils

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { klona } from 'klona'
-import { cloneDeep, isEqual } from 'lodash-es'
+import { isEqual } from '../../shared/utils/is-equal'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { reactive, ref } from 'vue'
 
@@ -28,13 +28,11 @@ describe('$date in app code', () => {
     expect(state.date).toBeInstanceOf(DateValue)
   })
 
-  it('survives klona, lodash cloneDeep and isEqual', () => {
+  it('survives klona and isEqual', () => {
     const date = $date('2024-08-19 12:00')
     const cloned = klona({ date })
-    const deep = cloneDeep({ date })
 
     expect(cloned.date.format()).toBe(date.format())
-    expect(deep.date.format()).toBe(date.format())
     expect(isEqual(date, $date('2024-08-19 12:00'))).toBe(true)
     expect(isEqual(date, $date('2024-08-19 12:01'))).toBe(false)
   })

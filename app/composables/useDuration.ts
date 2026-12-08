@@ -119,7 +119,7 @@ function createDurationUtils(payload: { localeIso?: string }) {
         continue
       }
 
-      parts.push(`${padStart(String(count), 2, '0')} ${$t(`general.unit.${unit}Short`, count - 1)}`)
+      parts.push(`${String(count).padStart(2, '0')} ${$t(`general.unit.${unit}Short`, count - 1)}`)
       remaining -= count * unitMs
     }
 

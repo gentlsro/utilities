@@ -1,4 +1,4 @@
-import { isNil } from 'lodash-es'
+import { isNil } from '../shared/utils/object-path'
 import { describe, expect, it, vi } from 'vitest'
 import { ComparatorEnum } from '$comparatorEnum'
 

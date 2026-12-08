@@ -1,5 +1,5 @@
-import { mergeWith } from 'lodash-es'
-import type { merge } from 'lodash-es'
+import { mergeDeepWith } from '../../shared/utils/merge'
+import type { merge } from '../../shared/utils/merge'
 
 type PlainObject = Record<string, unknown>
 
@@ -15,7 +15,7 @@ function isPlainObject(value: unknown): value is PlainObject {
 
 function applyExplicitUndefined(target: PlainObject, patch: PlainObject) {
   for (const key in patch) {
-    if (!Object.prototype.hasOwnProperty.call(patch, key)) {
+    if (!Object.hasOwn(patch, key)) {
       continue
     }
 
@@ -35,12 +35,10 @@ function applyExplicitUndefined(target: PlainObject, patch: PlainObject) {
  * each plain-object source.
  * Mutates and returns `target`.
  */
-function mergeFastBase(...args: Parameters<typeof merge>): ReturnType<typeof merge> {
-  const [target, ...patches] = args
-
+function mergeFastBase(target: unknown, ...patches: unknown[]): unknown {
   const result = patches.length === 0
     ? target
-    : mergeWith(target, ...patches, arrayReplaceCustomizer)
+    : mergeDeepWith(target, patches, arrayReplaceCustomizer)
 
   if (!isPlainObject(target)) {
     return result
@@ -55,4 +53,4 @@ function mergeFastBase(...args: Parameters<typeof merge>): ReturnType<typeof mer
   return result
 }
 
-export const mergeFast = mergeFastBase as typeof merge
+export const mergeFast = mergeFastBase as unknown as typeof merge

@@ -59,6 +59,11 @@ function equal(a: unknown, b: unknown, seen: Map<object, object>): boolean {
       )
   }
 
+  // Past the tags above, a primitive never equals an object
+  if (typeof a !== 'object' || typeof b !== 'object') {
+    return false
+  }
+
   seen.set(a, b)
 
   try {

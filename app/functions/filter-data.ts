@@ -1,4 +1,4 @@
-import { get, isEmpty, isNil } from 'lodash-es'
+import { get, isEmpty, isNil } from '../../shared/utils/object-path'
 import { ComparatorEnum } from '$comparatorEnum'
 import type { ExtendedDataType } from '$dataType'
 

@@ -1,5 +1,5 @@
 import { toValue } from 'vue'
-import { get } from 'lodash-es'
+import { get } from '../shared/utils/object-path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useSearching } from '../app/composables/useSearching'

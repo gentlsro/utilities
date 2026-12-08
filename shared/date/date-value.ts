@@ -1,7 +1,7 @@
 import type { ManipulateType, OpUnitType, QUnitType, StartOfUnit, UnitType } from './units'
 import type { WallFields } from './wall-clock'
 
-import { isNil } from 'lodash-es'
+import { isNil } from '../utils/object-path'
 
 import { normalizeUnit } from './units'
 import { getLocaleNames } from './locale-names'

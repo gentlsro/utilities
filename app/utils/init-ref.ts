@@ -1,4 +1,5 @@
 import type { ComponentInternalInstance } from 'vue'
+import { klona } from 'klona/full'
 import { initLegacyRef } from './init-ref-legacy'
 
 type InitRefContext<T, K extends keyof T> = {
@@ -29,7 +30,7 @@ export function initRef<T extends IItem, K extends keyof T & string>(payload: In
 
   const { props, propName, defaultValue, initWith } = payload
   const fallback = ref(defaultValue && typeof defaultValue === 'object'
-    ? cloneDeep(defaultValue)
+    ? klona(defaultValue)
     : defaultValue)
   const result = (props
     ? useModel(props, propName, {
