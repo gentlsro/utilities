@@ -18,7 +18,6 @@
     "arktype": "2.2.10",
     "axios": "1.21.1",
     "change-case": "5.4.4",
-    "dayjs": "1.11.23",
     "defu": "6.1.7",
     "fuse.js": "7.5.0",
     "h3": "1.15.11",
@@ -28,6 +27,7 @@
     "nitropack": "2.14.0",
     "nuxt": "4.7.0",
     "pathe": "2.0.3",
+    "temporal-polyfill": "1.0.9",
     "uuid": "14.0.3",
     "vue-component-type-helpers": "3.3.14",
     "zod": "4.6.7"
@@ -48,6 +48,7 @@
     "@vueuse/integrations": "15.1.0",
     "@vueuse/math": "15.1.0",
     "@vueuse/nuxt": "15.1.0",
+    "dayjs": "1.11.23",
     "eslint": "10.16.0",
     "eslint-plugin-format": "2.0.1",
     "happy-dom": "21.0.4",
