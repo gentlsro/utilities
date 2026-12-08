@@ -6,7 +6,7 @@ export class Day {
   isWeekend: boolean
   isNotCurrent: boolean
   daysInMonth: number
-  dateObj: DateValue
+  dateObj: Dayjs
 
   useUtc: boolean
 

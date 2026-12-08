@@ -1,4 +1,4 @@
-import type { DateValue } from '../utils/$date'
+import type { Dayjs } from '../utils/$date'
 
-export type Datetime = DateValue | number | string | Date | null | undefined
-export type DatetimeStrict = DateValue | number | string | Date
+export type Datetime = Dayjs | number | string | Date | null | undefined
+export type DatetimeStrict = Dayjs | number | string | Date

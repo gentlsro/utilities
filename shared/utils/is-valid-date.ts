@@ -1,4 +1,4 @@
-import { isDateValue } from './$date'
+import { dayjs } from './$date'
 
 /**
  * ISO 8601 date or datetime.
@@ -62,7 +62,7 @@ export function isValidDate(value: any) {
     return !Number.isNaN(value.getTime())
   }
 
-  if (isDateValue(value)) {
+  if (dayjs.isDayjs(value)) {
     return value.isValid()
   }
 
