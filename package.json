@@ -28,7 +28,7 @@
     "nitropack": "catalog:",
     "nuxt": "catalog:",
     "pathe": "catalog:",
-    "temporal-polyfill": "catalog:",
+    "temporal-polyfill": "1.0.9",
     "uuid": "catalog:",
     "zod": "catalog:"
   },
@@ -47,7 +47,7 @@
     "@vueuse/integrations": "catalog:",
     "@vueuse/math": "catalog:",
     "@vueuse/nuxt": "catalog:",
-    "dayjs": "catalog:",
+    "dayjs": "1.11.23",
     "eslint": "catalog:",
     "eslint-plugin-format": "catalog:",
     "happy-dom": "catalog:",
