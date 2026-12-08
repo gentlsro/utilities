@@ -2,11 +2,12 @@
 
 `$date()` and `$duration()` keep their dayjs signatures and methods, but run on
 [Temporal](https://tc39.es/proposal-temporal/) instead of dayjs. App code that calls `$date(...)` needs no change.
+dayjs itself is gone: nothing named `dayjs` or `Dayjs` is left in the API.
 
-- `$date(input, format?, strict?)` returns a `GentlDate` (the `Dayjs` type name is kept as an alias).
-- `$duration(input, unit?)` returns a `GentlDuration`.
-- A `dayjs` stand-in is auto-imported too, so leftover `dayjs(...)`, `dayjs.utc`, `dayjs.tz`, `dayjs.unix`,
-  `dayjs.isDayjs` and `dayjs.duration` calls keep working. `dayjs.extend` does nothing.
+- `$date(input, format?, strict?)` returns a `DateValue`. That type replaces `Dayjs`.
+- `$duration(input, unit?)` returns a `DurationValue`.
+- `$date.utc(...)`, `$date.tz(...)` and `$date.unix(...)` replace `dayjs.utc`, `dayjs.tz` and `dayjs.unix`.
+  `isDateValue(value)` replaces `dayjs.isDayjs`, and `isDuration(value)` replaces `dayjs.isDuration`.
 - To get native Temporal, call `toZonedDateTime()` or `toPlainDate()`.
 
 The code is in `shared/date/`. `test/date/parity.test.ts` runs the same operations through dayjs (with the
@@ -37,7 +38,7 @@ Where dayjs was wrong, `$date` follows Temporal. These are the 7 entries in `kno
    the zone.
 3. **`tz(zone, true)` and `utc(true)` keep the wall-clock time** exactly, also near a DST change.
    dayjs could move it by an hour.
-4. **`dayjs.tz('2024-03-31 02:30', zone)` in a DST gap or overlap** gives what Temporal's `'compatible'` rule
+4. **`$date.tz('2024-03-31 02:30', zone)` (was `dayjs.tz`) in a DST gap or overlap** gives what Temporal's `'compatible'` rule
    gives: a skipped time moves forward, a repeated time takes the earlier instant. dayjs sometimes gave an
    instant one hour off.
 5. **A fraction of a second is decimal.** `'12:00:00.5'` is 500 ms; dayjs read it as 5 ms.
@@ -56,29 +57,34 @@ These are odd, but app code may rely on them, so `$date` keeps them:
   `getPeriod` in `useDateUtils` does this today; that bug is older than this change and is not fixed here.
 - **Weeks start on Sunday** for `startOf('week')`. Use `'isoWeek'` for Monday.
 - **Names are English** (`MMMM`, `dddd`) unless `.locale(...)` is set; other locales come from `Intl`.
-- **`{ utc: undefined }` means UTC** for `$date`, because the key is present. The `dayjs` stand-in reads
-  `!!utc`, as dayjs did.
+- **`{ utc: undefined }` means UTC** for `$date`, because the key is present. A plain `dayjs(x, { utc })` read
+  `!!utc`, so check such calls after the codemod turns them into `$date`.
 - **Lenient parsing:** `'2024-02-31'` rolls over to 2 March; format parsing ignores separators; `strict`
   formats the result back and compares.
 - **Fractional amounts:** `add(1.5, 'month')` adds 1 month, `add(1.5, 'day')` rounds to 2 days.
 - **Instances are plain objects** (epoch ms, mode, zone, locale), so `klona`, `cloneDeep`, `isEqual`, `<`,
   `+date`, `JSON.stringify` and Vue refs work as before. Vue does not proxy them (`__v_skip`).
 
-## Moving code that imports dayjs directly
+## Moving code off dayjs
 
-`scripts/dayjs-to-temporal.mjs` removes direct dayjs imports and lists what needs a person:
+`scripts/dayjs-to-temporal.mjs` rewrites what still says dayjs and lists what needs a person:
 
 ```bash
 node packages/Utilities/scripts/dayjs-to-temporal.mjs <dir>...          # dry run
 node packages/Utilities/scripts/dayjs-to-temporal.mjs --write <dir>...  # apply
 ```
 
-It removes `import dayjs from 'dayjs'`, plugin and locale imports and `dayjs.extend(...)`, and renames
-`dayjs.Dayjs` to `Dayjs`, `ConfigType` to `Datetime` and `OptionType` to `DateOptionType` (only where the file
-imported them from dayjs). Inside a Nuxt layer the names are auto-imported. Specs and files outside a layer get
-an explicit `import { dayjs } from '@gentl/utilities/shared/utils/$date'` (with the types they use). Files that
-set dayjs up (old `$date.ts` copies) are left alone and listed for deletion. It also lists `.week()`, relative
-time (`fromNow`, `humanize`), dayjs internals (`$d`, `$y`), aliased imports and global locale settings.
+- It removes dayjs imports (plugins and locales too) and `dayjs.extend(...)`.
+- It turns `dayjs(...)` into `$date(...)`, `dayjs.utc` / `tz` / `unix` into `$date.utc` / `tz` / `unix`,
+  `dayjs.isDayjs` into `isDateValue` and `dayjs.duration` into `$duration`.
+- It renames `Dayjs` (and `dayjs.Dayjs`) to `DateValue`, `ConfigType` to `Datetime` and `OptionType` to
+  `DateOptionType`.
+- In Vue files only the `<script>` blocks change, so template text and test ids stay.
+- Inside a Nuxt layer (specs too) the names are auto-imported. Files outside a layer get an explicit import
+  from `@gentl/utilities/shared/utils/$date`.
+- Files that set dayjs up (old `$date.ts` copies) are left alone and listed for deletion.
+- It lists `.week()`, relative time (`fromNow`, `humanize`), dayjs internals (`$d`, `$y`), dayjs statics with
+  no `$date` equivalent, aliased imports and files that declare their own `dayjs`.
 
 Applied to copies of the apps on 2026-12-08, it changed:
 

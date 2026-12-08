@@ -129,7 +129,7 @@ function parseNumber(value: unknown) {
  * The value as a date. A serialized instant is read at its wall-clock time in
  * `timeZone`, as a local date: it then falls on the same day, and compares
  * with other dates the same way, as on a machine that runs in `timeZone`.
- * Wall-clock strings and `Date`/`Dayjs` objects are read as before, because
+ * Wall-clock strings and `Date`/`DateValue` objects are read as before, because
  * they do not move between zones.
  */
 function parseFilterDate(value: any, filter: IPreparedFilter) {

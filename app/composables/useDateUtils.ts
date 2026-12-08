@@ -43,7 +43,7 @@ function withTimeZone(options?: Intl.DateTimeFormatOptions, timeZone?: string) {
   return timeZone && !options?.timeZone ? { ...options, timeZone } : options
 }
 
-function inTimeZone(date: Dayjs, timeZone?: string) {
+function inTimeZone(date: DateValue, timeZone?: string) {
   return timeZone ? date.tz(timeZone) : date
 }
 
@@ -62,7 +62,7 @@ function createDateUtils(getLocaleIso: () => string) {
    * `timeZone` shows a serialized instant (see `isSerializedInstant`) in that
    * IANA zone instead of the current one. A format with a zone of its own (the
    * `utc*` presets) keeps its zone. A string without a zone is shown as
-   * written, and a `Date` or `Dayjs` in the current zone: either may be built
+   * written, and a `Date` or `DateValue` in the current zone: either may be built
    * in the zone the code runs in, so moving it would shift it
    */
   const formatDate = (

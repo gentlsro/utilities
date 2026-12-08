@@ -6,7 +6,7 @@ import { isNil } from 'lodash-es'
 import { normalizeUnit } from './units'
 import { getLocaleNames } from './locale-names'
 import { parseByFormat } from './parse-format'
-import { GentlDuration } from './gentl-duration'
+import { DurationValue } from './duration-value'
 import { clipEpoch, isUtcZone, localTimeZone, wallToEpoch } from './wall-clock'
 
 /**
@@ -17,7 +17,7 @@ import { clipEpoch, isUtcZone, localTimeZone, wallToEpoch } from './wall-clock'
 export type DateMode = 'local' | 'utc' | 'tz'
 
 /** What `$date` accepts as a date */
-export type DateInput = GentlDate | Date | number | string | null | undefined
+export type DateInput = DateValue | Date | number | string | null | undefined
 
 /** The second argument of `$date`: a parse format, several, or `{ utc }` */
 export type DateOptionType = string | string[] | { utc?: boolean, locale?: string, format?: string }
@@ -40,7 +40,7 @@ const WALL_CLOCK_STRING = /^(\d{4})[-/]?(\d{1,2})?[-/]?(\d{0,2})[T\s]*(\d{1,2})?
 
 // The zoned date is derived from the plain fields and cached outside the instance, so the
 // instance stays a plain object of primitives for Vue, `klona` and `isEqual`
-const zonedCache = new WeakMap<GentlDate, Temporal.ZonedDateTime>()
+const zonedCache = new WeakMap<DateValue, Temporal.ZonedDateTime>()
 
 function pad(value: number, length = 2) {
   return String(value).padStart(length, '0')
@@ -57,7 +57,7 @@ function truncateTowardZero(value: number) {
  * Calendar arithmetic and DST follow Temporal where dayjs was wrong (see the migration notes).
  * `toZonedDateTime()` and `toPlainDate()` hand over to Temporal directly.
  */
-export class GentlDate {
+export class DateValue {
   /** Epoch milliseconds; NaN for an invalid date */
   readonly $ms: number
   readonly $mode: DateMode
@@ -65,9 +65,6 @@ export class GentlDate {
   /** IANA zone id or fixed offset (`+02:00`) */
   readonly $zone: string
   readonly $locale: string
-
-  /** Lets `dayjs.isDayjs` from a leftover dayjs import recognize this date */
-  readonly $isDayjsObject = true
 
   /** Immutable, so Vue never wraps it in a proxy */
   readonly __v_skip = true
@@ -130,7 +127,7 @@ export class GentlDate {
   // #region Getters and setters
 
   year(): number
-  year(value: number): GentlDate
+  year(value: number): DateValue
   year(value?: number) {
     if (value === undefined) {
       return getOrSet(this, 'year')
@@ -141,7 +138,7 @@ export class GentlDate {
 
   /** 0-based */
   month(): number
-  month(value: number): GentlDate
+  month(value: number): DateValue
   month(value?: number) {
     if (value === undefined) {
       return getOrSet(this, 'month')
@@ -152,14 +149,14 @@ export class GentlDate {
 
   /** Day of the month */
   date(): number
-  date(value: number): GentlDate
+  date(value: number): DateValue
   date(value?: number) {
     return getOrSet(this, 'day', value)
   }
 
   /** Day of the week, 0 for Sunday; setting it moves within the same Sunday-based week */
   day(): number
-  day(value: number): GentlDate
+  day(value: number): DateValue
   day(value?: number) {
     const weekday = this.isValid() ? zonedOf(this).dayOfWeek % 7 : Number.NaN
 
@@ -171,25 +168,25 @@ export class GentlDate {
   }
 
   hour(): number
-  hour(value: number): GentlDate
+  hour(value: number): DateValue
   hour(value?: number) {
     return getOrSet(this, 'hour', value)
   }
 
   minute(): number
-  minute(value: number): GentlDate
+  minute(value: number): DateValue
   minute(value?: number) {
     return getOrSet(this, 'minute', value)
   }
 
   second(): number
-  second(value: number): GentlDate
+  second(value: number): DateValue
   second(value?: number) {
     return getOrSet(this, 'second', value)
   }
 
   millisecond(): number
-  millisecond(value: number): GentlDate
+  millisecond(value: number): DateValue
   millisecond(value?: number) {
     return getOrSet(this, 'millisecond', value)
   }
@@ -210,7 +207,7 @@ export class GentlDate {
   }
 
   /** Units it does not know return an unchanged copy, as in dayjs */
-  set(unit: UnitType, value: number): GentlDate {
+  set(unit: UnitType, value: number): DateValue {
     switch (normalizeUnit(unit)) {
       case 'year': return this.year(value)
       case 'month': return this.month(value)
@@ -225,7 +222,7 @@ export class GentlDate {
   }
 
   quarter(): number
-  quarter(value: number): GentlDate
+  quarter(value: number): DateValue
   quarter(value?: number) {
     const month = this.month()
 
@@ -237,7 +234,7 @@ export class GentlDate {
   }
 
   dayOfYear(): number
-  dayOfYear(value: number): GentlDate
+  dayOfYear(value: number): DateValue
   dayOfYear(value?: number) {
     const dayOfYear = this.isValid() ? zonedOf(this).dayOfYear : Number.NaN
 
@@ -246,7 +243,7 @@ export class GentlDate {
 
   /** Day of the ISO week, 1 for Monday to 7 for Sunday */
   isoWeekday(): number
-  isoWeekday(value: number): GentlDate
+  isoWeekday(value: number): DateValue
   isoWeekday(value?: number) {
     if (value === undefined) {
       return this.day() || 7
@@ -256,7 +253,7 @@ export class GentlDate {
   }
 
   isoWeek(): number
-  isoWeek(value: number): GentlDate
+  isoWeek(value: number): DateValue
   isoWeek(value?: number) {
     const week = this.isValid() ? zonedOf(this).weekOfYear! : Number.NaN
 
@@ -281,13 +278,13 @@ export class GentlDate {
 
   /** Without an argument, the locale `format` uses for names; with one, a copy in that locale */
   locale(): string
-  locale(locale: string): GentlDate
+  locale(locale: string): DateValue
   locale(locale?: string) {
     if (!locale) {
       return this.$locale
     }
 
-    return new GentlDate(this.$ms, this.$mode, this.$zone, locale)
+    return new DateValue(this.$ms, this.$mode, this.$zone, locale)
   }
 
   // #endregion
@@ -299,10 +296,10 @@ export class GentlDate {
    * the 29th of February); days and weeks keep the wall-clock time across DST; hours and smaller units
    * add exact time. Without a unit, or with one it does not know, the amount is milliseconds.
    */
-  add(value: number | GentlDuration, unit?: ManipulateType | 'isoWeek'): GentlDate {
+  add(value: number | DurationValue, unit?: ManipulateType | 'isoWeek'): DateValue {
     // With dayjs' plugin order in the apps, a duration was added as its exact milliseconds (while
     // `subtract` takes it part by part); kept, so stored offsets keep landing where they did
-    if (value instanceof GentlDuration) {
+    if (value instanceof DurationValue) {
       return this.add(value.valueOf(), 'millisecond')
     }
 
@@ -338,8 +335,8 @@ export class GentlDate {
     }
   }
 
-  subtract(value: number | GentlDuration, unit?: ManipulateType | 'isoWeek'): GentlDate {
-    if (value instanceof GentlDuration) {
+  subtract(value: number | DurationValue, unit?: ManipulateType | 'isoWeek'): DateValue {
+    if (value instanceof DurationValue) {
       return addDuration(this, value, -1)
     }
 
@@ -350,7 +347,7 @@ export class GentlDate {
    * The first instant of the unit in this date's zone. `week` starts on Sunday (dayjs' default
    * locale), `isoWeek` on Monday. A unit it does not know returns a copy.
    */
-  startOf(unit?: StartOfUnit, isStartOf = true): GentlDate {
+  startOf(unit?: StartOfUnit, isStartOf = true): DateValue {
     if (!this.isValid()) {
       return this.clone()
     }
@@ -394,7 +391,7 @@ export class GentlDate {
     }
   }
 
-  endOf(unit?: StartOfUnit): GentlDate {
+  endOf(unit?: StartOfUnit): DateValue {
     return this.startOf(unit, false)
   }
 
@@ -403,7 +400,7 @@ export class GentlDate {
    * moment's month algorithm; days and weeks count calendar days across DST.
    */
   diff(other?: DateInput, unit?: QUnitType | OpUnitType, float = false): number {
-    const that = toGentlDate(other)
+    const that = toDateValue(other)
 
     // dayjs compares two dates of different modes in the local zone
     const [a, b] = this.$mode === that.$mode ? [this, that] : [this.local(), that.local()]
@@ -431,17 +428,17 @@ export class GentlDate {
 
   /** Whether `other` falls in the same `unit` as this date, in this date's zone */
   isSame(other?: DateInput, unit?: StartOfUnit) {
-    const value = toGentlDate(other).$ms
+    const value = toDateValue(other).$ms
 
     return this.startOf(unit).$ms <= value && value <= this.endOf(unit).$ms
   }
 
   isBefore(other?: DateInput, unit?: StartOfUnit) {
-    return this.endOf(unit).$ms < toGentlDate(other).$ms
+    return this.endOf(unit).$ms < toDateValue(other).$ms
   }
 
   isAfter(other?: DateInput, unit?: StartOfUnit) {
-    return toGentlDate(other).$ms < this.startOf(unit).$ms
+    return toDateValue(other).$ms < this.startOf(unit).$ms
   }
 
   isSameOrBefore(other?: DateInput, unit?: StartOfUnit) {
@@ -454,8 +451,8 @@ export class GentlDate {
 
   /** `inclusivity` is `'()'` (default), `'[]'`, `'[)'` or `'(]'`; the bounds may come in either order */
   isBetween(from: DateInput, to: DateInput, unit?: StartOfUnit, inclusivity: '()' | '[]' | '[)' | '(]' = '()') {
-    const a = toGentlDate(from)
-    const b = toGentlDate(to)
+    const a = toDateValue(from)
+    const b = toDateValue(to)
     const excludeA = inclusivity[0] === '('
     const excludeB = inclusivity[1] === ')'
 
@@ -478,7 +475,7 @@ export class GentlDate {
    * `'+02:00'`), the same instant at that fixed offset, or the same wall-clock time with `keepLocalTime`.
    */
   utcOffset(): number
-  utcOffset(offset: number | string, keepLocalTime?: boolean): GentlDate
+  utcOffset(offset: number | string, keepLocalTime?: boolean): DateValue
   utcOffset(offset?: number | string, keepLocalTime?: boolean) {
     if (offset === undefined) {
       if (this.$mode === 'utc') {
@@ -595,7 +592,7 @@ export class GentlDate {
 // Module functions rather than private members: Vue's `UnwrapRef` drops private members, and a
 // class with them is then no longer assignable to itself through a ref
 
-function zonedOf(date: GentlDate) {
+function zonedOf(date: DateValue) {
   let zoned = zonedCache.get(date)
 
   if (!zoned) {
@@ -607,12 +604,12 @@ function zonedOf(date: GentlDate) {
 }
 
 /** A date in the same mode, zone and locale at another instant */
-function rewrap(date: GentlDate, ms: number) {
-  return new GentlDate(ms, date.$mode, date.$zone, date.$locale)
+function rewrap(date: DateValue, ms: number) {
+  return new DateValue(ms, date.$mode, date.$zone, date.$locale)
 }
 
 /** `rewrap` for a result Temporal already computed, which then needs no second conversion */
-function fromZoned(date: GentlDate, zoned: Temporal.ZonedDateTime) {
+function fromZoned(date: DateValue, zoned: Temporal.ZonedDateTime) {
   const result = rewrap(date, zoned.epochMilliseconds)
 
   zonedCache.set(result, zoned)
@@ -620,7 +617,7 @@ function fromZoned(date: GentlDate, zoned: Temporal.ZonedDateTime) {
   return result
 }
 
-function wallOf(date: GentlDate): WallFields {
+function wallOf(date: DateValue): WallFields {
   const z = zonedOf(date)
 
   return {
@@ -635,7 +632,7 @@ function wallOf(date: GentlDate): WallFields {
 }
 
 /** The date moved to new wall-clock fields, which may overflow as in `Date` */
-function withWall(date: GentlDate, fields: Partial<WallFields>) {
+function withWall(date: DateValue, fields: Partial<WallFields>) {
   if (!date.isValid()) {
     return date.clone()
   }
@@ -643,7 +640,7 @@ function withWall(date: GentlDate, fields: Partial<WallFields>) {
   return rewrap(date, wallToEpoch(date.$zone, { ...wallOf(date), ...fields }, zonedOf(date).offset))
 }
 
-function getOrSet(date: GentlDate, field: keyof WallFields, value?: number) {
+function getOrSet(date: DateValue, field: keyof WallFields, value?: number) {
   if (value === undefined) {
     return date.isValid() ? wallOf(date)[field] : Number.NaN
   }
@@ -652,18 +649,18 @@ function getOrSet(date: GentlDate, field: keyof WallFields, value?: number) {
 }
 
 /** Start of a calendar day in the date's zone */
-function startOfDate(date: GentlDate, day: Temporal.PlainDate) {
+function startOfDate(date: DateValue, day: Temporal.PlainDate) {
   return fromZoned(date, day.toZonedDateTime({ timeZone: date.$zone }))
 }
 
-function endOfDate(date: GentlDate, day: Temporal.PlainDate) {
+function endOfDate(date: DateValue, day: Temporal.PlainDate) {
   const fields = { year: day.year, month: day.month - 1, day: day.day, hour: 23, minute: 59, second: 59, millisecond: 999 }
 
   return rewrap(date, wallToEpoch(date.$zone, fields))
 }
 
 /** Setting the month or year keeps the day, clamped to the target month: 31 January to February is the 29th */
-function setYearMonth(date: GentlDate, year: number, month: number) {
+function setYearMonth(date: DateValue, year: number, month: number) {
   if (!Number.isFinite(year) || !Number.isFinite(month)) {
     return rewrap(date, Number.NaN)
   }
@@ -676,7 +673,7 @@ function setYearMonth(date: GentlDate, year: number, month: number) {
 }
 
 /** Years first, then months, days and time, each in its own unit (dayjs' `subtract(duration)`) */
-function addDuration(date: GentlDate, duration: GentlDuration, sign: 1 | -1) {
+function addDuration(date: DateValue, duration: DurationValue, sign: 1 | -1) {
   return date
     .add(duration.years() * sign, 'year')
     .add(duration.months() * sign, 'month')
@@ -693,19 +690,19 @@ const END_OF_TIME_UNIT = {
   second: { millisecond: 999 },
 }
 
-function startOfTime(date: GentlDate, unit: 'hour' | 'minute' | 'second', isStartOf: boolean) {
+function startOfTime(date: DateValue, unit: 'hour' | 'minute' | 'second', isStartOf: boolean) {
   const start = zonedOf(date).round({ smallestUnit: unit, roundingMode: 'floor' })
   const edge = isStartOf ? start : start.with(END_OF_TIME_UNIT[unit], { offset: 'prefer' })
 
   return rewrap(date, edge.epochMilliseconds)
 }
 
-function moveToZone(date: GentlDate, zone: string, options: { mode: DateMode, keepLocalTime?: boolean }) {
+function moveToZone(date: DateValue, zone: string, options: { mode: DateMode, keepLocalTime?: boolean }) {
   const { mode, keepLocalTime } = options
   const targetZone = mode === 'utc' ? 'UTC' : zone
 
   if (!date.isValid()) {
-    return new GentlDate(date.$ms, mode, targetZone, date.$locale)
+    return new DateValue(date.$ms, mode, targetZone, date.$locale)
   }
 
   // Throws a RangeError for an unknown zone, as dayjs does
@@ -714,13 +711,13 @@ function moveToZone(date: GentlDate, zone: string, options: { mode: DateMode, ke
     ? zonedOf(date).toPlainDateTime().toZonedDateTime(zoned.timeZoneId).epochMilliseconds
     : date.$ms
 
-  return new GentlDate(ms, mode, zoned.timeZoneId, date.$locale)
+  return new DateValue(ms, mode, zoned.timeZoneId, date.$locale)
 }
 
 // #endregion
 
 /** Moment's month difference, which dayjs copies: whole months plus the fraction of the month between */
-function monthDiff(a: GentlDate, b: GentlDate): number {
+function monthDiff(a: DateValue, b: DateValue): number {
   if (a.date() < b.date()) {
     return -monthDiff(b, a)
   }
@@ -733,8 +730,8 @@ function monthDiff(a: GentlDate, b: GentlDate): number {
   return +(-(wholeMonths + (b.$ms - anchor.$ms) / (isBehind ? anchor.$ms - anchor2.$ms : anchor2.$ms - anchor.$ms)) || 0)
 }
 
-export function isGentlDate(value: unknown): value is GentlDate {
-  return value instanceof GentlDate
+export function isDateValue(value: unknown): value is DateValue {
+  return value instanceof DateValue
 }
 
 /** A date from dayjs itself (a leftover import) */
@@ -743,14 +740,14 @@ function isForeignDayjs(value: unknown): value is { valueOf: () => number, isUTC
 }
 
 /** `dayjs(value)`: a copy of a date, or `value` read in the local zone */
-export function toGentlDate(value?: DateInput): GentlDate {
-  return isGentlDate(value) ? value : createDate(value)
+export function toDateValue(value?: DateInput): DateValue {
+  return isDateValue(value) ? value : createDate(value)
 }
 
 /**
  * Reads `input` as dayjs does:
  * - `undefined` is now, `null` is invalid
- * - a date (`GentlDate`) is copied, keeping its mode and zone; in UTC mode it moves to UTC
+ * - a date (`DateValue`) is copied, keeping its mode and zone; in UTC mode it moves to UTC
  * - a `Date` or number is that instant
  * - a string `YYYY-MM-DD[ HH:mm[:ss[.SSS]]]` is wall-clock time in the local zone (UTC in UTC mode);
  *   any other string goes to `new Date(string)`
@@ -759,25 +756,25 @@ export function toGentlDate(value?: DateInput): GentlDate {
  */
 export type CreateDateOptions = { format?: unknown, strict?: unknown, utc?: boolean }
 
-export function createDate(input: unknown, options: CreateDateOptions = {}): GentlDate {
+export function createDate(input: unknown, options: CreateDateOptions = {}): DateValue {
   const { format, strict, utc = false } = options
   const mode: DateMode = utc ? 'utc' : 'local'
 
-  if (isGentlDate(input)) {
+  if (isDateValue(input)) {
     return utc ? input.utc() : input.clone()
   }
 
   if (isForeignDayjs(input)) {
-    return new GentlDate(input.valueOf(), utc || input.isUTC?.() ? 'utc' : 'local')
+    return new DateValue(input.valueOf(), utc || input.isUTC?.() ? 'utc' : 'local')
   }
 
   if (typeof format === 'string') {
-    const date = new GentlDate(parseByFormat(input, format, utc), mode)
+    const date = new DateValue(parseByFormat(input, format, utc), mode)
 
     // Loose equality, as dayjs: input number 1410715640579 equals format output '1410715640579'
     // eslint-disable-next-line eqeqeq
     if (strict === true && input != date.format(format)) {
-      return new GentlDate(Number.NaN, mode)
+      return new DateValue(Number.NaN, mode)
     }
 
     return date
@@ -792,10 +789,10 @@ export function createDate(input: unknown, options: CreateDateOptions = {}): Gen
       }
     }
 
-    return new GentlDate(Number.NaN, mode)
+    return new DateValue(Number.NaN, mode)
   }
 
-  return new GentlDate(parseInput(input, utc), mode)
+  return new DateValue(parseInput(input, utc), mode)
 }
 
 function parseInput(input: unknown, utc: boolean): number {

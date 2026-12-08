@@ -4,8 +4,8 @@ import { cloneDeep, isEqual } from 'lodash-es'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { reactive, ref } from 'vue'
 
-import { $date, $duration, dayjs } from '../../shared/utils/$date'
-import { GentlDate } from '../../shared/date/gentl-date'
+import { $date, $duration, isDateValue } from '../../shared/utils/$date'
+import { DateValue } from '../../shared/date/date-value'
 import { dayjs as realDayjs } from './reference-dayjs'
 
 const ORIGINAL_TZ = process.env.TZ
@@ -25,7 +25,7 @@ describe('$date in app code', () => {
 
     expect(state.date.format('DD.MM.YYYY HH:mm')).toBe('19.08.2024 12:00')
     expect(single.value.add(1, 'day').format('YYYY-MM-DD')).toBe('2024-08-20')
-    expect(state.date).toBeInstanceOf(GentlDate)
+    expect(state.date).toBeInstanceOf(DateValue)
   })
 
   it('survives klona, lodash cloneDeep and isEqual', () => {
@@ -50,13 +50,19 @@ describe('$date in app code', () => {
     expect(`${a}`).toBe('Mon, 19 Aug 2024 10:00:00 GMT')
   })
 
-  it('reads a date from a leftover dayjs import, and dayjs.isDayjs recognizes $date', () => {
+  it('reads a date from a leftover dayjs import, and isDateValue recognizes $date', () => {
     const foreign = realDayjs('2024-08-19 12:00')
 
     expect($date(foreign as any).format('YYYY-MM-DD HH:mm')).toBe('2024-08-19 12:00')
-    expect(realDayjs.isDayjs($date())).toBe(true)
-    expect(dayjs.isDayjs($date())).toBe(true)
-    expect(dayjs.isDayjs(new Date())).toBe(false)
+    expect(isDateValue($date())).toBe(true)
+    expect(isDateValue(new Date())).toBe(false)
+    expect(isDateValue(foreign)).toBe(false)
+  })
+
+  it('reads in UTC and in a zone from the statics', () => {
+    expect($date.utc('2024-08-19 12:00').format()).toBe('2024-08-19T12:00:00Z')
+    expect($date.tz('2024-08-19 12:00', 'America/New_York').toISOString()).toBe('2024-08-19T16:00:00.000Z')
+    expect($date.unix(1_724_068_800).toISOString()).toBe('2024-08-19T12:00:00.000Z')
   })
 
   it('keeps `{ utc: undefined }` as UTC', () => {

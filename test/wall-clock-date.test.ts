@@ -50,7 +50,7 @@ describe('isWallClockDate', () => {
   it.each([
     ['a number', $date('2026-06-15T14:30:00Z').valueOf()],
     ['a Date', new Date('2026-06-15T14:30:00Z')],
-    ['a Dayjs', $date('2026-06-15T14:30:00Z')],
+    ['a DateValue', $date('2026-06-15T14:30:00Z')],
     ['nothing', undefined],
   ])('reads %s as no wall-clock string', (_, value) => {
     expect(isWallClockDate(value)).toBe(false)
@@ -70,7 +70,7 @@ describe('isSerializedInstant', () => {
     ['a string without a zone', '2026-06-15T14:30'],
     ['a date', '2026-06-15'],
     ['a Date', new Date('2026-06-15T14:30:00Z')],
-    ['a Dayjs', $date('2026-06-15T14:30:00Z')],
+    ['a DateValue', $date('2026-06-15T14:30:00Z')],
     ['nothing', undefined],
   ])('reads %s as no serialized instant', (_, value) => {
     expect(isSerializedInstant(value)).toBe(false)
@@ -108,7 +108,7 @@ describe('a local date built on each side', () => {
   // show the 14th where the server rendered the 15th
   const localMidnight = $date('2026-06-15').startOf('day')
 
-  it('shows a Date or Dayjs in the current zone', () => {
+  it('shows a Date or DateValue in the current zone', () => {
     expect(formatDate(localMidnight, 'short', SERVER_ZONE)).toBe('15.06.2026')
     expect(formatDate(localMidnight.toDate(), 'short', SERVER_ZONE)).toBe('15.06.2026')
     expect(formatDate(localMidnight, 'DD.MM.YYYY', SERVER_ZONE)).toBe('15.06.2026')
@@ -118,7 +118,7 @@ describe('a local date built on each side', () => {
     expect(formatDate(localMidnight.valueOf(), 'short', SERVER_ZONE)).toBe('14.06.2026')
   })
 
-  it('shows a Date or Dayjs in the current zone in formatValue', () => {
+  it('shows a Date or DateValue in the current zone in formatValue', () => {
     const options = { dataType: 'date', localeIso: 'cs-CZ', timeZone: SERVER_ZONE } as const
 
     expect(formatValue(localMidnight, undefined, options)).toBe('15.06.2026')

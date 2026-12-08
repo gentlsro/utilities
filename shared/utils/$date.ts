@@ -1,17 +1,17 @@
-// `$date` and `$duration` keep dayjs' API on top of Temporal; see `docs/date-migration.md`
+// `$date` and `$duration` keep dayjs' methods on top of Temporal; see `docs/date-migration.md`
 
 // Types
 import type { Datetime } from '../types/datetime.type'
-import type { DateInput, DateOptionType } from '../date/gentl-date'
-import type { DurationUnitsObject, DurationUnitType } from '../date/gentl-duration'
+import type { DateInput, DateOptionType } from '../date/date-value'
+import type { DurationUnitsObject, DurationUnitType } from '../date/duration-value'
 
 // Functions
-import { createDate, GentlDate, isGentlDate } from '../date/gentl-date'
-import { GentlDuration, isDuration } from '../date/gentl-duration'
+import { createDate, DateValue, isDateValue } from '../date/date-value'
+import { DurationValue, isDuration } from '../date/duration-value'
 import { isUtcZone, localTimeZone, wallToEpoch } from '../date/wall-clock'
 
-export type { DateMode, DateOptionType } from '../date/gentl-date'
-export type { DurationUnitsObject, DurationUnitType } from '../date/gentl-duration'
+export type { DateMode, DateOptionType } from '../date/date-value'
+export type { DurationUnitsObject, DurationUnitType } from '../date/duration-value'
 export type {
   ManipulateType,
   OpUnitType,
@@ -19,10 +19,8 @@ export type {
   StartOfUnit,
   UnitType,
 } from '../date/units'
-export type { GentlDate, GentlDuration }
-
-/** The date `$date` returns; the name stays for the apps' prop and variable types */
-export type Dayjs = GentlDate
+export type { DateValue, DurationValue }
+export { isDateValue, isDuration }
 
 /**
  * A date, read as dayjs reads it: `undefined` is now, `null` invalid, `'2024-08-19 12:00'` wall-clock time
@@ -41,7 +39,7 @@ export function $date(date?: Datetime, format?: DateOptionType, strict?: boolean
 
 /** A length of time: `$duration(90, 'minute')`, `$duration(5400000)`, `$duration({ hours: 1 })`, `$duration('PT1H')` */
 export function $duration(input?: number | string | DurationUnitsObject, unit?: DurationUnitType) {
-  return new GentlDuration(input, unit)
+  return new DurationValue(input, unit)
 }
 
 /**
@@ -72,36 +70,12 @@ function tz(input: DateInput, formatOrZone?: string, zone?: string) {
     millisecond: wall.millisecond(),
   })
 
-  return new GentlDate(ms, isUtcZone(timeZone) ? 'utc' : 'tz', timeZone)
+  return new DateValue(ms, isUtcZone(timeZone) ? 'utc' : 'tz', timeZone)
 }
 
 tz.guess = () => localTimeZone()
 
-/**
- * Stands in for the `dayjs` default export, so code that called `dayjs(...)`, `dayjs.utc`, `dayjs.tz`,
- * `dayjs.isDayjs` or `dayjs.duration` keeps working; `dayjs.extend` does nothing. New code uses `$date`.
- */
-export function dayjs(date?: Datetime, format?: DateOptionType, strict?: boolean) {
-  const isUtc = typeof format === 'object' && format !== null && !Array.isArray(format) && !!format.utc
-
-  return createDate(date, { format, strict, utc: isUtc })
-}
-
-dayjs.utc = (date?: Datetime, format?: DateOptionType, strict?: boolean) => createDate(date, { format, strict, utc: true })
-dayjs.tz = tz
-dayjs.unix = (seconds: number) => createDate(seconds * 1000)
-dayjs.isDayjs = (value: unknown): value is GentlDate => {
-  return isGentlDate(value) || !!(value && typeof value === 'object' && '$isDayjsObject' in value)
-}
-dayjs.duration = $duration
-dayjs.isDuration = isDuration
-dayjs.locale = () => 'en'
-dayjs.extend = (..._args: unknown[]) => dayjs
-
-// `dayjs.OptionType` and `dayjs.Dayjs` in the apps' signatures
-// eslint-disable-next-line ts/no-namespace
-export declare namespace dayjs {
-  type OptionType = DateOptionType
-  type Dayjs = GentlDate
-  type ConfigType = Datetime
-}
+/** Reads `date` in UTC and keeps it there, as `$date(date, { utc: true })` */
+$date.utc = (date?: Datetime, format?: DateOptionType, strict?: boolean) => createDate(date, { format, strict, utc: true })
+$date.tz = tz
+$date.unix = (seconds: number) => createDate(seconds * 1000)
