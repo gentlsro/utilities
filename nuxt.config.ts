@@ -57,12 +57,37 @@ export default defineNuxtConfig({
       imports: [
         // Types
         { name: 'Datetime', from: resolve('./shared/types/datetime'), type: true },
+        { name: 'DatetimeStrict', from: resolve('./shared/types/datetime'), type: true },
+        { name: 'TemporalDate', from: resolve('./shared/types/datetime'), type: true },
         { name: 'IItem', from: resolve('./shared/types/item'), type: true },
         { name: 'ObjectKey', from: resolve('./shared/types/object-key'), type: true },
 
         // Utils
         { name: 'z', from: 'zod' },
-        { name: '$date', from: resolve('./shared/utils/$date') },
+        ...[
+          'localTimeZone',
+          'isTemporalDate',
+          'isPlainDate',
+          'isPlainDateTime',
+          'isPlainYearMonth',
+          'isZonedDateTime',
+          'isInstant',
+          'nowInstant',
+          'now',
+          'today',
+          'toZonedDateTime',
+          'toPlainDate',
+          'toInstant',
+          'startOf',
+          'endOf',
+          'isSameDay',
+          'isBetweenDates',
+          'formatDatePattern',
+          'parseDatePattern',
+        ].map(name => ({
+          name,
+          from: resolve('./shared/utils/date'),
+        })),
         { name: '$t', from: resolve('./shared/utils/$t') },
         { name: 'generateUUID', from: resolve('./shared/utils/generate-uuid') },
 

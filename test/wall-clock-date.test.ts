@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, it } from 'vitest'
 import { useDateUtils } from '../app/composables/useDateUtils'
 import { formatValue } from '../app/utils/format-value'
-import { $date } from '../shared/utils/$date'
+import { toZonedDateTime } from '../shared/utils/date'
 import { isSerializedInstant, isWallClockDate } from '../shared/utils/is-wall-clock-date'
 
 /**
@@ -48,9 +48,10 @@ describe('isWallClockDate', () => {
   })
 
   it.each([
-    ['a number', $date('2026-06-15T14:30:00Z').valueOf()],
+    ['a number', Date.parse('2026-06-15T14:30:00Z')],
     ['a Date', new Date('2026-06-15T14:30:00Z')],
-    ['a DateValue', $date('2026-06-15T14:30:00Z')],
+    ['a ZonedDateTime', toZonedDateTime('2026-06-15T14:30:00Z')],
+    ['a PlainDate', Temporal.PlainDate.from('2026-06-15')],
     ['nothing', undefined],
   ])('reads %s as no wall-clock string', (_, value) => {
     expect(isWallClockDate(value)).toBe(false)
@@ -59,7 +60,7 @@ describe('isWallClockDate', () => {
 
 describe('isSerializedInstant', () => {
   it.each([
-    ['a number', $date('2026-06-15T14:30:00Z').valueOf()],
+    ['a number', Date.parse('2026-06-15T14:30:00Z')],
     ['a string with a zone', '2026-06-15T14:30:00Z'],
     ['a string with an offset', ' 2026-06-15T14:30+02:00 '],
   ])('reads %s as a serialized instant', (_, value) => {
@@ -70,7 +71,8 @@ describe('isSerializedInstant', () => {
     ['a string without a zone', '2026-06-15T14:30'],
     ['a date', '2026-06-15'],
     ['a Date', new Date('2026-06-15T14:30:00Z')],
-    ['a DateValue', $date('2026-06-15T14:30:00Z')],
+    ['a ZonedDateTime', toZonedDateTime('2026-06-15T14:30:00Z')],
+    ['a PlainDate', Temporal.PlainDate.from('2026-06-15')],
     ['nothing', undefined],
   ])('reads %s as no serialized instant', (_, value) => {
     expect(isSerializedInstant(value)).toBe(false)
@@ -106,25 +108,26 @@ describe('a local date built on each side', () => {
   // Tokyo's midnight of the 15th is still the 14th in Prague. The server
   // builds its own midnight, so moving this one to the server zone would
   // show the 14th where the server rendered the 15th
-  const localMidnight = $date('2026-06-15').startOf('day')
+  const localMidnight = toZonedDateTime('2026-06-15')!.startOfDay()
 
-  it('shows a Date or DateValue in the current zone', () => {
+  it('shows a Date or ZonedDateTime in the current zone', () => {
     expect(formatDate(localMidnight, 'short', SERVER_ZONE)).toBe('15.06.2026')
-    expect(formatDate(localMidnight.toDate(), 'short', SERVER_ZONE)).toBe('15.06.2026')
+    expect(formatDate(new Date(localMidnight.epochMilliseconds), 'short', SERVER_ZONE)).toBe('15.06.2026')
     expect(formatDate(localMidnight, 'DD.MM.YYYY', SERVER_ZONE)).toBe('15.06.2026')
+    expect(formatDate(Temporal.PlainDate.from('2026-06-15'), 'short', SERVER_ZONE)).toBe('15.06.2026')
   })
 
   it('still moves the same instant as a timestamp', () => {
-    expect(formatDate(localMidnight.valueOf(), 'short', SERVER_ZONE)).toBe('14.06.2026')
+    expect(formatDate(localMidnight.epochMilliseconds, 'short', SERVER_ZONE)).toBe('14.06.2026')
   })
 
-  it('shows a Date or DateValue in the current zone in formatValue', () => {
+  it('shows a Date or ZonedDateTime in the current zone in formatValue', () => {
     const options = { dataType: 'date', localeIso: 'cs-CZ', timeZone: SERVER_ZONE } as const
 
     expect(formatValue(localMidnight, undefined, options)).toBe('15.06.2026')
-    expect(formatValue(localMidnight.toDate(), undefined, { ...options, dateFormat: 'YYYY-MM-DD' }))
+    expect(formatValue(new Date(localMidnight.epochMilliseconds), undefined, { ...options, dateFormat: 'YYYY-MM-DD' }))
       .toBe('2026-06-15')
-    expect(formatValue(localMidnight.valueOf(), undefined, { ...options, dateFormat: 'YYYY-MM-DD' }))
+    expect(formatValue(localMidnight.epochMilliseconds, undefined, { ...options, dateFormat: 'YYYY-MM-DD' }))
       .toBe('2026-06-14')
   })
 })

@@ -2,6 +2,7 @@ import type { ExtendedDataType } from '$dataType'
 import utilsConfig from '$utilsConfig'
 
 // Functions
+import { formatDatePattern, toZonedDateTime } from '../../shared/utils/date'
 import { predictDataType } from '../functions/predict-data-type'
 import { isBooleanDataType, parseBool } from './boolean-value'
 
@@ -40,12 +41,17 @@ function handleParseValue(payload: {
     case 'date':
     case 'datetime':
     case 'timestamp':
-    case 'yearMonth':
+    case 'yearMonth': {
+      const parsed = toZonedDateTime(value, { utc: useUtc })
+
+      if (!parsed) {
+        return undefined
+      }
+
       return dateFormat
-        ? timezone
-          ? $date(value, { utc: useUtc }).tz(timezone).format(dateFormat)
-          : $date(value, { utc: useUtc }).format(dateFormat)
-        : $date(value, { utc: useUtc })
+        ? formatDatePattern(timezone ? parsed.withTimeZone(timezone) : parsed, dateFormat)
+        : parsed
+    }
 
     case 'string':
     case 'time':

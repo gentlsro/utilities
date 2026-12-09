@@ -3,7 +3,7 @@ import { isNil } from '../../shared/utils/object-path'
 import type { ExtendedDataType } from '$dataType'
 
 // Utils
-import { $date } from '../../shared/utils/$date'
+import { formatDatePattern, toZonedDateTime } from '../../shared/utils/date'
 
 function handleParseValue(payload: {
   value: any
@@ -27,12 +27,17 @@ function handleParseValue(payload: {
     case 'date':
     case 'datetime':
     case 'timestamp':
-    case 'yearMonth':
+    case 'yearMonth': {
+      const parsed = toZonedDateTime(value, { utc: useUtc })
+
+      if (!parsed) {
+        return undefined
+      }
+
       return dateFormat
-        ? timezone
-          ? $date(value, { utc: useUtc }).tz(timezone).format(dateFormat)
-          : $date(value, { utc: useUtc }).format(dateFormat)
-        : $date(value, { utc: useUtc })
+        ? formatDatePattern(timezone ? parsed.withTimeZone(timezone) : parsed, dateFormat)
+        : parsed
+    }
 
     case 'boolean':
       if (typeof value === 'boolean') {

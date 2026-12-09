@@ -1,6 +1,5 @@
-import type { ManipulateType, OpUnitType } from '../../shared/utils/$date'
-
 // Types
+import type { PlainDateBoundaryUnit } from '../../shared/utils/date'
 import type { Period } from '../types/period.type'
 
 // Models
@@ -11,27 +10,38 @@ import { DayEnum } from '../enums/day.enum'
 import { removeDatetimeSpaces } from '../functions/remove-datetime-spaces'
 import { getDateTimeFormat } from '../functions/intl-formatters'
 import { isSerializedInstant } from '../../shared/utils/is-wall-clock-date'
+import {
+  endOf,
+  formatDatePattern,
+  isPlainDate,
+  isPlainDateTime,
+  isPlainYearMonth,
+  isZonedDateTime,
+  localTimeZone,
+  startOf,
+  today,
+  toPlainDate,
+  toZonedDateTime,
+} from '../../shared/utils/date'
 
 // Constants
 import { datetimeFormats } from '../i18n'
 
 export type IExtendedPeriodOptions = {
-  unit?: OpUnitType | ManipulateType | 'isoWeek'
+  unit?: PlainDateBoundaryUnit
   firstDayOfWeek?: DayEnum
   minCountOfWeeks?: number
   period?: Period
   date?: Datetime
 
   /**
-   * When true, the period is built from UTC calendar dates instead of the
-   * local ones. Calendars that store date-only values as UTC midnight must
-   * pass this so their periods and days stay on the same calendar date.
+   * When true, instants and "today" are read in UTC instead of the local zone.
    */
   utc?: boolean
 }
 
 export type IExtendedPeriodOptionsApp = {
-  unit?: OpUnitType | ManipulateType | 'isoWeek'
+  unit?: PlainDateBoundaryUnit
   firstDayOfWeek?: DayEnum
   minCountOfWeeks?: number
   periodRef?: MaybeRefOrGetter<Period>
@@ -43,8 +53,20 @@ function withTimeZone(options?: Intl.DateTimeFormatOptions, timeZone?: string) {
   return timeZone && !options?.timeZone ? { ...options, timeZone } : options
 }
 
-function inTimeZone(date: DateValue, timeZone?: string) {
-  return timeZone ? date.tz(timeZone) : date
+function plainToUtcDate(date: Temporal.PlainDate | Temporal.PlainDateTime | Temporal.PlainYearMonth) {
+  const year = date.year
+  const month = date.month
+  const day = 'day' in date ? date.day : 1
+  const hour = 'hour' in date ? date.hour : 0
+  const minute = 'minute' in date ? date.minute : 0
+  const second = 'second' in date ? date.second : 0
+  const millisecond = 'millisecond' in date ? date.millisecond : 0
+  const result = new Date(Date.UTC(2000, month - 1, day, hour, minute, second, millisecond))
+
+  // Date.UTC reads years 0-99 as 1900-1999
+  result.setUTCFullYear(year)
+
+  return result
 }
 
 function createDateUtils(getLocaleIso: () => string) {
@@ -58,12 +80,62 @@ function createDateUtils(getLocaleIso: () => string) {
     )
   }
 
+  function formatWithIntl(
+    date: Datetime,
+    intlOptions: Intl.DateTimeFormatOptions | undefined,
+    localeIso: string,
+    shownTimeZone?: string,
+    parseOptions?: IDateOptions,
+  ) {
+    if (isPlainDate(date) || isPlainDateTime(date) || isPlainYearMonth(date)) {
+      return getDateTimeFormat(localeIso, { ...intlOptions, timeZone: 'UTC' })
+        .format(plainToUtcDate(date))
+    }
+
+    const parsed = parseDate(date, parseOptions)
+
+    if (!parsed) {
+      return ''
+    }
+
+    // Preserve an explicit ZonedDateTime's own zone when the format options do not override it
+    const effectiveZone = shownTimeZone ?? (isZonedDateTime(date) ? date.timeZoneId : undefined)
+
+    return getDateTimeFormat(localeIso, withTimeZone(intlOptions, effectiveZone))
+      .format(parsed.epochMilliseconds)
+  }
+
+  function formatWithTemplate(
+    date: Datetime,
+    template: string,
+    localeIso: string,
+    shownTimeZone?: string,
+    parseOptions?: IDateOptions,
+  ) {
+    if (isPlainDate(date) || isPlainDateTime(date)) {
+      return formatDatePattern(date, template, localeIso)
+    }
+
+    if (isPlainYearMonth(date)) {
+      return formatDatePattern(date.toPlainDate({ day: 1 }), template, localeIso)
+    }
+
+    const parsed = parseDate(date, parseOptions)
+
+    if (!parsed) {
+      return ''
+    }
+
+    const shown = shownTimeZone ? parsed.withTimeZone(shownTimeZone) : parsed
+
+    return formatDatePattern(shown, template, localeIso)
+  }
+
   /**
    * `timeZone` shows a serialized instant (see `isSerializedInstant`) in that
    * IANA zone instead of the current one. A format with a zone of its own (the
    * `utc*` presets) keeps its zone. A string without a zone is shown as
-   * written, and a `Date` or `DateValue` in the current zone: either may be built
-   * in the zone the code runs in, so moving it would shift it
+   * written, and a `Date` or `Temporal` object keeps its own zone/calendar date.
    */
   const formatDate = (
     dateRef?: MaybeRefOrGetter<Datetime>,
@@ -76,66 +148,36 @@ function createDateUtils(getLocaleIso: () => string) {
       date = date.trim()
     }
 
+    if (isNil(date) || date === '') {
+      return ''
+    }
+
     const shownTimeZone = isSerializedInstant(date) ? timeZone : undefined
 
-    // When using a predefined format, we use the corresponding Intl API
     if (typeof options === 'string') {
-      const parsedDate = parseDate(date)
+      const predefined = datetimeFormats[options]
+      const formatted = predefined
+        ? formatWithIntl(date, predefined, getLocaleIso(), shownTimeZone)
+        : formatWithTemplate(date, options, getLocaleIso(), shownTimeZone)
 
-      if (!parsedDate.isValid()) {
-        return ''
-      }
-
-      const isPredefinedFormat = datetimeFormats[options]
-
-      if (isPredefinedFormat) {
-        return getDateTimeFormat(getLocaleIso(), withTimeZone(datetimeFormats[options], shownTimeZone))
-          .format(parsedDate.valueOf())
-          .replace(/(\d{2})\.\s(\d{2})\.\s(\d{4})/g, '$1.$2.$3')
-      } else {
-        return inTimeZone(parsedDate, shownTimeZone)
-          .format(options)
-          .replace(/(\d{2})\.\s(\d{2})\.\s(\d{4})/g, '$1.$2.$3')
-      }
+      return formatted.replace(/(\d{2})\.\s(\d{2})\.\s(\d{4})/g, '$1.$2.$3')
     }
 
-    // Otherwise we use the Intl API
-    else {
-      const { outputIntlOptions } = options
-      const usedLocaleIso = options?.localeIso ?? getLocaleIso()
-      const parsedDate = parseDate(date, options)
+    const { outputIntlOptions } = options
+    const usedLocaleIso = options?.localeIso ?? getLocaleIso()
 
-      if (!parsedDate.isValid()) {
-        return ''
-      }
+    if (typeof outputIntlOptions === 'string') {
+      const predefined = datetimeFormats[outputIntlOptions]
+      const formatted = predefined
+        ? formatWithIntl(date, predefined, usedLocaleIso, shownTimeZone, options)
+        : formatWithTemplate(date, outputIntlOptions, usedLocaleIso, shownTimeZone, options)
 
-      // When using a predefined format, we use the corresponding Intl API
-      if (
-        typeof outputIntlOptions === 'string'
-        && datetimeFormats[outputIntlOptions]
-      ) {
-        const formattedDate = getDateTimeFormat(
-          usedLocaleIso,
-          withTimeZone(datetimeFormats[outputIntlOptions], shownTimeZone),
-        ).format(parsedDate.valueOf())
-
-        return options?.removeSpaces
-          ? removeDatetimeSpaces(formattedDate)
-          : formattedDate
-      }
-
-      // When using an explicit format, we use the dayjs API
-      else if (typeof outputIntlOptions === 'string') {
-        return inTimeZone(parsedDate, shownTimeZone).format(outputIntlOptions)
-      }
-
-      const formattedDate = getDateTimeFormat(usedLocaleIso, withTimeZone(outputIntlOptions, shownTimeZone))
-        .format(parsedDate.valueOf())
-
-      return options?.removeSpaces
-        ? removeDatetimeSpaces(formattedDate)
-        : formattedDate
+      return options?.removeSpaces ? removeDatetimeSpaces(formatted) : formatted
     }
+
+    const formatted = formatWithIntl(date, outputIntlOptions, usedLocaleIso, shownTimeZone, options)
+
+    return options?.removeSpaces ? removeDatetimeSpaces(formatted) : formatted
   }
 
   const formatTime = (
@@ -156,12 +198,12 @@ function createDateUtils(getLocaleIso: () => string) {
   const parseDate = (
     dateRef: MaybeRefOrGetter<Datetime>,
     options?: IDateOptions,
-  ) => {
+  ): Temporal.ZonedDateTime | undefined => {
     const date = toValue(dateRef)
 
     return options?.isLocalString
-      ? $date(date, options?.format)
-      : $date(date)
+      ? toZonedDateTime(date, { format: options?.format })
+      : toZonedDateTime(date)
   }
 
   const getPeriod = (payload: IExtendedPeriodOptions = {}): Period => {
@@ -169,24 +211,26 @@ function createDateUtils(getLocaleIso: () => string) {
       date = undefined,
       period = undefined,
       firstDayOfWeek = DayEnum.MONDAY,
-      unit = 'isoWeek' as ManipulateType,
+      unit = 'isoWeek',
       utc = false,
     } = payload
 
-    const periodStart = period?.periodStart || date
-    let periodStartObj = $date(periodStart, { utc })?.startOf(unit)
+    const base = toPlainDate(period?.periodStart ?? date, { utc }) ?? today(utc ? 'UTC' : undefined)
 
-    if (unit === 'isoWeek' || unit.startsWith('w')) {
-      const firstDayOfWeekIdx = periodStartObj.day() < firstDayOfWeek
-        ? firstDayOfWeek - 7
-        : firstDayOfWeek
+    if (unit === 'isoWeek' || unit === 'week') {
+      const currentDow = base.dayOfWeek % 7
+      const back = (currentDow - firstDayOfWeek + 7) % 7
+      const periodStart = base.subtract({ days: back })
 
-      periodStartObj = periodStartObj.day(firstDayOfWeekIdx)
+      return {
+        periodStart,
+        periodEnd: periodStart.add({ days: 6 }),
+      }
     }
 
     return {
-      periodStart: periodStartObj,
-      periodEnd: periodStartObj.add(1, unit as ManipulateType).subtract(1),
+      periodStart: startOf(base, unit),
+      periodEnd: endOf(base, unit),
     }
   }
 
@@ -195,28 +239,30 @@ function createDateUtils(getLocaleIso: () => string) {
       date = undefined,
       period = undefined,
       firstDayOfWeek = DayEnum.MONDAY,
-      unit = 'isoWeek' as ManipulateType,
-      minCountOfWeeks: minCountOfWeeksArg = 6,
+      unit = 'isoWeek',
+      minCountOfWeeks = 6,
       utc = false,
     } = payload
 
-    const periodStart = period?.periodStart || date
-    const periodEnd = period?.periodEnd || date
+    const startBase = toPlainDate(period?.periodStart ?? date, { utc }) ?? today(utc ? 'UTC' : undefined)
+    const endBase = toPlainDate(period?.periodEnd ?? date, { utc }) ?? startBase
 
-    const periodStartObj = $date(periodStart, { utc })?.startOf(unit)
-    const periodEndObj = $date(periodEnd, { utc })?.endOf(unit)
+    const periodStartObj = startOf(startBase, unit)
+    const periodEndObj = endOf(endBase, unit)
 
-    const periodStartExtendedDayIdx
-      = periodStartObj.day() < firstDayOfWeek ? firstDayOfWeek - 7 : firstDayOfWeek
-    const periodStartExtended = periodStartObj.day(periodStartExtendedDayIdx)
-    let periodEndExtended = periodEndObj.day() ? periodEndObj.day(7) : periodEndObj
-    const diff = periodEndExtended.diff(periodStartExtended, 'day')
+    const startBack = ((periodStartObj.dayOfWeek % 7) - firstDayOfWeek + 7) % 7
+    const periodStartExtended = periodStartObj.subtract({ days: startBack })
 
-    const minCountOfWeeks = Math.max(minCountOfWeeksArg, Math.ceil(diff / 7))
-    periodEndExtended = periodEndExtended.add(
-      minCountOfWeeks * 7 - 1 - diff,
-      'day',
-    )
+    const lastDayOfWeek = (firstDayOfWeek + 6) % 7
+    const endForward = (lastDayOfWeek - (periodEndObj.dayOfWeek % 7) + 7) % 7
+    let periodEndExtended = periodEndObj.add({ days: endForward })
+
+    const totalDays = periodStartExtended.until(periodEndExtended, { largestUnit: 'day' }).days + 1
+    const neededDays = Math.max(minCountOfWeeks * 7, Math.ceil(totalDays / 7) * 7)
+
+    if (neededDays > totalDays) {
+      periodEndExtended = periodEndExtended.add({ days: neededDays - totalDays })
+    }
 
     return { periodStart: periodStartExtended, periodEnd: periodEndExtended }
   }
@@ -233,39 +279,37 @@ function createDateUtils(getLocaleIso: () => string) {
     } = {},
   ) => {
     const period = toValue(periodRef)
-    const { excludedDays, currentPeriod, utc, today } = options
+    const { excludedDays, currentPeriod, utc, today: todayDate } = options
     const days: Day[] = []
     let current = period.periodStart
 
-    while (current.isSameOrBefore(period.periodEnd)) {
-      const day = new Day(current, currentPeriod || period, { useUtc: !!utc, today })
+    while (Temporal.PlainDate.compare(current, period.periodEnd) <= 0) {
+      const day = new Day(current, currentPeriod || period, { useUtc: !!utc, today: todayDate })
 
       if (!excludedDays?.includes(day.dayOfWeek)) {
         days.push(day)
       }
 
-      current = current.add(1, 'day')
+      current = current.add({ days: 1 })
     }
 
     return days
   }
 
   /**
-   * A calendar date as a value of the same shape the pickers store: local
-   * midnight by default, UTC midnight of that same calendar date in UTC mode.
+   * The calendar date (`Temporal.PlainDate`) of `dateRef` in the local zone (or UTC when `utc: true`).
    */
   const getCalendarDateValue = (
     dateRef?: MaybeRefOrGetter<Datetime>,
     options: { utc?: boolean } = {},
-  ) => {
-    const dateString = $date(toValue(dateRef)).format('YYYY-MM-DD')
+  ): Temporal.PlainDate => {
+    const value = toValue(dateRef)
 
-    return options.utc ? $date(dateString, { utc: true }) : $date(dateString)
+    return toPlainDate(value, { utc: options.utc }) ?? today(options.utc ? 'UTC' : undefined)
   }
 
   /**
-   * Checks if the given `from` and `to` dates make sense ~ `fromRef` must be
-   * before `toRef` and both must be before the current date.
+   * Checks if the given `from` and `to` dates form a valid range (`from <= to`).
    */
   const isValidRange = (
     fromRef: MaybeRefOrGetter<Datetime>,
@@ -279,7 +323,14 @@ function createDateUtils(getLocaleIso: () => string) {
       return true
     }
 
-    return $date(from).isSameOrBefore($date(to))
+    const fromDate = toZonedDateTime(from)
+    const toDate = toZonedDateTime(to)
+
+    if (!fromDate || !toDate) {
+      return false
+    }
+
+    return Temporal.Instant.compare(fromDate.toInstant(), toDate.toInstant()) <= 0
   }
 
   return {
@@ -296,12 +347,13 @@ function createDateUtils(getLocaleIso: () => string) {
 }
 
 /**
- * Works the same way as `.valueOf()` but ignores the time part of the date
+ * Epoch milliseconds at the start of the date's calendar day in the local zone (ignoring the time part).
  */
 export function getDateSimpleValue(dateRef: MaybeRefOrGetter<Datetime>) {
   const date = toValue(dateRef)
+  const parsed = toZonedDateTime(date)
 
-  return $date(date).startOf('day').valueOf()
+  return parsed ? parsed.startOfDay().epochMilliseconds : Number.NaN
 }
 
 export function useDateUtils(options?: { localeIso?: string }) {

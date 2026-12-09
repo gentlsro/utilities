@@ -16,8 +16,8 @@ export function isWallClockDate(value: unknown): boolean {
 /**
  * Whether the value is an instant in a serialized form, a timestamp or a date
  * string with a zone such as `2026-06-15T14:30:00Z`: the same instant in every
- * zone. A `Date` or `DateValue` object is not one, because it is often built in
- * the zone the code runs in, such as `$date().startOf('day')`.
+ * zone. A `Date` or `Temporal` object is not one, because it is often built in
+ * the zone the code runs in (e.g. `now()`, `today()`, or `new Date(2026, 0, 2)`).
  */
 export function isSerializedInstant(value: unknown): boolean {
   return typeof value === 'number'

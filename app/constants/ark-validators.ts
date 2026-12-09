@@ -1,9 +1,6 @@
 import { type } from 'arktype'
 import { arkError } from '../../shared/utils/translate-ark-error'
-
-function parseDate(date: Datetime) {
-  return $date(date)
-}
+import { toZonedDateTime } from '../../shared/utils/date'
 
 const ARK_VALIDATOR_FNS = {
   /**
@@ -43,13 +40,11 @@ const ARK_VALIDATOR_FNS = {
   ) => {
     const { isRequired = true } = options ?? {}
 
-    if (isRequired && !value) {
-      return false
+    if (!value) {
+      return !isRequired
     }
 
-    const parsedDate = parseDate(value)
-
-    return parsedDate.isValid()
+    return !!toZonedDateTime(value)
   },
 
   /**

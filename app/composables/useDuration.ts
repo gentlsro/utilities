@@ -14,15 +14,23 @@ export type DurationUnit
 
 export type IDurationOptions = INumberOptions & { unit?: DurationUnit }
 
+const MS_SECOND = 1000
+const MS_MINUTE = 60 * MS_SECOND
+const MS_HOUR = 60 * MS_MINUTE
+const MS_DAY = 24 * MS_HOUR
+const MS_WEEK = 7 * MS_DAY
+const MS_YEAR = 365 * MS_DAY
+const MS_MONTH = MS_YEAR / 12
+
 export const MODIFIER_BY_UNIT: Record<DurationUnit, number> = {
   millisecond: 1,
-  second: $duration(1, 'second').as('ms'),
-  minute: $duration(1, 'minute').as('ms'),
-  hour: $duration(1, 'hour').as('ms'),
-  day: $duration(1, 'day').as('ms'),
-  week: $duration(1, 'week').as('ms'),
-  month: $duration(1, 'month').as('ms'),
-  year: $duration(1, 'year').as('ms'),
+  second: MS_SECOND,
+  minute: MS_MINUTE,
+  hour: MS_HOUR,
+  day: MS_DAY,
+  week: MS_WEEK,
+  month: MS_MONTH,
+  year: MS_YEAR,
 }
 
 function createDurationUtils(payload: { localeIso?: string }) {
@@ -63,20 +71,20 @@ function createDurationUtils(payload: { localeIso?: string }) {
     const valueAbs = Math.abs(value)
 
     if (!unit) {
-      if ($duration(valueAbs).as('second') <= 1) {
+      if (valueAbs / MS_SECOND <= 1) {
         unit = 'millisecond'
-      } else if ($duration(valueAbs).as('second') <= 30) {
+      } else if (valueAbs / MS_SECOND <= 30) {
         unit = 'second'
-      } else if ($duration(valueAbs).as('minute') <= 30) {
+      } else if (valueAbs / MS_MINUTE <= 30) {
         unit = 'minute'
-      } else if ($duration(valueAbs).as('hour') < 24) {
+      } else if (valueAbs / MS_HOUR < 24) {
         unit = 'hour'
       } else {
         unit = 'day'
       }
     }
 
-    const val = $duration(value).as(unit)
+    const val = value / MODIFIER_BY_UNIT[unit]
     const formatted = formatNumber(val)
     const unitTranslated = $t(`general.${unit}`, Math.round(Math.abs(val)))
 
@@ -105,7 +113,7 @@ function createDurationUtils(payload: { localeIso?: string }) {
     amount = Math.abs(amount)
 
     const ms = options.unit
-      ? $duration(amount, options.unit).as('ms')
+      ? amount * MODIFIER_BY_UNIT[options.unit]
       : amount
 
     const units: DurationUnit[] = ['day', 'hour', 'minute', 'second']

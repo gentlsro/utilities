@@ -1,6 +1,4 @@
-function parseDate(date: Datetime) {
-  return $date(date)
-}
+import { toZonedDateTime } from '../../shared/utils/date'
 
 export const ZOD_VALIDATORS = {
   /**
@@ -40,13 +38,11 @@ export const ZOD_VALIDATORS = {
   ) => {
     const { isRequired = true } = options ?? {}
 
-    if (isRequired && !value) {
-      return false
+    if (!value) {
+      return !isRequired
     }
 
-    const parsedDate = parseDate(value)
-
-    return parsedDate.isValid()
+    return !!toZonedDateTime(value)
   },
 
   /**

@@ -9,6 +9,7 @@ import { useDateUtils } from '../composables/useDateUtils'
 import { useNumber } from '../composables/useNumber'
 import { useDuration } from '../composables/useDuration'
 import { parseBool } from './boolean-value'
+import { formatDatePattern, toZonedDateTime } from '../../shared/utils/date'
 import { isSerializedInstant } from '../../shared/utils/is-wall-clock-date'
 
 function handleDefaultFormat(payload: {
@@ -64,10 +65,15 @@ function handleDefaultFormat(payload: {
     case 'date':
     case 'dateSimple':
       if (dateFormat) {
-        const date = $date(value, { utc: useUtc })
+        const date = toZonedDateTime(value, { utc: useUtc })
+
+        if (!date) {
+          return ''
+        }
+
         const isShownInZone = timeZone && !useUtc && isSerializedInstant(value)
 
-        return (isShownInZone ? date.tz(timeZone) : date).format(dateFormat)
+        return formatDatePattern(isShownInZone ? date.withTimeZone(timeZone) : date, dateFormat)
       } else {
         return formatDate(value, 'short', timeZone)
       }

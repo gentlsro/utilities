@@ -1,4 +1,4 @@
-import { isDateValue } from './$date'
+import { isTemporalDate } from './date'
 
 /**
  * ISO 8601 date or datetime.
@@ -62,8 +62,8 @@ export function isValidDate(value: any) {
     return !Number.isNaN(value.getTime())
   }
 
-  if (isDateValue(value)) {
-    return value.isValid()
+  if (isTemporalDate(value)) {
+    return true
   }
 
   if (typeof value === 'string') {

@@ -45,7 +45,6 @@
     "@vueuse/integrations": "15.1.0",
     "@vueuse/math": "15.1.0",
     "@vueuse/nuxt": "15.1.0",
-    "dayjs": "1.11.23",
     "eslint": "10.16.0",
     "eslint-plugin-format": "2.0.1",
     "happy-dom": "21.0.4",

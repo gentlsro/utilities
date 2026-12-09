@@ -45,6 +45,18 @@ function equal(a: unknown, b: unknown, seen: Map<object, object>): boolean {
     case '[object RegExp]':
       return String(a) === String(b)
 
+    case '[object Temporal.PlainDate]':
+    case '[object Temporal.PlainTime]':
+    case '[object Temporal.PlainDateTime]':
+    case '[object Temporal.ZonedDateTime]':
+    case '[object Temporal.Instant]':
+    case '[object Temporal.PlainYearMonth]':
+    case '[object Temporal.PlainMonthDay]':
+      return (a as { equals: (other: unknown) => boolean }).equals(b)
+
+    case '[object Temporal.Duration]':
+      return String(a) === String(b)
+
     case '[object Error]':
       return (a as Error).name === (b as Error).name && (a as Error).message === (b as Error).message
 

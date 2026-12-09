@@ -31,7 +31,7 @@ export type IFormatValueOptions = {
   /**
    * The IANA time zone serialized instants are shown in (see
    * `isSerializedInstant`), the current one by default. A date string without
-   * a zone is shown as written, and a `Date` or `DateValue` in the current zone
+   * a zone is shown as written, and a `Date` or `Temporal` object keeps its own zone
    */
   timeZone?: string
 

@@ -7,7 +7,7 @@ import type { IItem } from '../../shared/types/item.type'
 import type { ObjectKey } from '../../shared/types/object-key.type'
 
 // Functions
-import { $date } from '../../shared/utils/$date'
+import { isSameDay, localTimeZone, toZonedDateTime } from '../../shared/utils/date'
 import { isSerializedInstant } from '../../shared/utils/is-wall-clock-date'
 import { isBooleanDataType, parseBool } from '../utils/boolean-value'
 import { transliterate } from '../utils/transliterate'
@@ -126,23 +126,25 @@ function parseNumber(value: unknown) {
 }
 
 /**
- * The value as a date. A serialized instant is read at its wall-clock time in
- * `timeZone`, as a local date: it then falls on the same day, and compares
- * with other dates the same way, as on a machine that runs in `timeZone`.
- * Wall-clock strings and `Date`/`DateValue` objects are read as before, because
- * they do not move between zones.
+ * The value as a `Temporal.ZonedDateTime`. A serialized instant is read at its
+ * wall-clock time in `timeZone`, as a local date: it then falls on the same day,
+ * and compares with other dates the same way, as on a machine that runs in
+ * `timeZone`. Wall-clock strings and `Date`/`Temporal` objects keep their zone.
  */
 function parseFilterDate(value: any, filter: IPreparedFilter) {
   const { useUtc, timeZone } = filter
-  const date = $date(value, { utc: useUtc })
+  const utc = useUtc ?? true
+  const date = toZonedDateTime(value, { utc })
 
-  // `$date` reads an undefined `useUtc` as UTC, where the zone does not apply.
-  // An invalid date has no wall-clock time to read, so it stays invalid
-  if (!timeZone || useUtc !== false || !isSerializedInstant(value) || !date.isValid()) {
+  if (!date) {
+    return undefined
+  }
+
+  if (!timeZone || utc || !isSerializedInstant(value)) {
     return date
   }
 
-  return $date(date.tz(timeZone).format('YYYY-MM-DDTHH:mm:ss.SSS'), { utc: false })
+  return date.withTimeZone(timeZone).toPlainDateTime().toZonedDateTime(localTimeZone())
 }
 
 function parseFilterValue(value: any, filter: IPreparedFilter) {
@@ -180,7 +182,7 @@ function isEqualParsed(rowValue: any, value: any, kind?: IFilterValueKind) {
   }
 
   if (kind === 'date' && !isNil(rowValue) && !isNil(value)) {
-    return rowValue.isSame(value, 'day')
+    return isSameDay(rowValue, value)
   }
 
   return rowValue === value
@@ -290,18 +292,52 @@ function compareFilterValue(filter: IPreparedFilter, rowValue: any, value: any) 
   // they are values a row holds
   const emptyRowValue = kind === 'number' ? rowValue : formattedRowValue
 
+  const compareOrder = (a: any, b: any) => {
+    if (kind === 'date') {
+      if (isNil(a) || isNil(b)) {
+        return undefined
+      }
+
+      return Temporal.Instant.compare(a.toInstant(), b.toInstant())
+    }
+
+    if (a > b) {
+      return 1
+    }
+    if (a < b) {
+      return -1
+    }
+    if (a === b) {
+      return 0
+    }
+
+    return undefined
+  }
+
   switch (comparator) {
-    case ComparatorEnum.GREATER_THAN:
-      return formattedRowValue > formattedValue
+    case ComparatorEnum.GREATER_THAN: {
+      const cmp = compareOrder(formattedRowValue, formattedValue)
 
-    case ComparatorEnum.LESS_THAN:
-      return formattedRowValue < formattedValue
+      return cmp !== undefined && cmp > 0
+    }
 
-    case ComparatorEnum.GREATER_THAN_OR_EQUAL:
-      return formattedRowValue >= formattedValue
+    case ComparatorEnum.LESS_THAN: {
+      const cmp = compareOrder(formattedRowValue, formattedValue)
 
-    case ComparatorEnum.LESS_THAN_OR_EQUAL:
-      return formattedRowValue <= formattedValue
+      return cmp !== undefined && cmp < 0
+    }
+
+    case ComparatorEnum.GREATER_THAN_OR_EQUAL: {
+      const cmp = compareOrder(formattedRowValue, formattedValue)
+
+      return cmp !== undefined && cmp >= 0
+    }
+
+    case ComparatorEnum.LESS_THAN_OR_EQUAL: {
+      const cmp = compareOrder(formattedRowValue, formattedValue)
+
+      return cmp !== undefined && cmp <= 0
+    }
 
     case ComparatorEnum.NOT_EQUAL:
     case ComparatorEnum.NOT_IS:

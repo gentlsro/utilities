@@ -1,3 +1,5 @@
+import { isBetweenDates, localTimeZone, today, toPlainDate } from '../../shared/utils/date'
+
 export class Day {
   dateString: string
   dayOfWeek: number
@@ -6,7 +8,7 @@ export class Day {
   isWeekend: boolean
   isNotCurrent: boolean
   daysInMonth: number
-  dateObj: DateValue
+  dateObj: Temporal.PlainDate
 
   useUtc: boolean
 
@@ -24,11 +26,11 @@ export class Day {
      * (`utc` days represent UTC dates), while "today" is always the day the
      * user is living in ~ UTC "now" is a different day for part of every day.
      */
-    return this.dateString === (this.today ?? $date().format('YYYY-MM-DD'))
+    return this.dateString === (this.today ?? today().toString())
   }
 
   get dateValue() {
-    return this.dateObj.valueOf()
+    return this.dateObj.toZonedDateTime(this.useUtc ? 'UTC' : localTimeZone()).epochMilliseconds
   }
 
   get isEdge() {
@@ -60,24 +62,24 @@ export class Day {
       today?: string
     } = {},
   ) {
-    const { holidays = {}, extraObj = {}, useUtc = true, today } = options
+    const { holidays = {}, extraObj = {}, useUtc = true, today: todayDate } = options
+    const plainDate = toPlainDate(date, { utc: useUtc })
 
-    this.dateObj = $date(date, { utc: useUtc })
-    this.dateString = this.dateObj.format('YYYY-MM-DD')
-    this.dayOfMonth = this.dateObj.date()
-    this.daysInMonth = this.dateObj.daysInMonth()
-    this.dayOfWeek = this.dateObj.day()
+    if (!plainDate) {
+      throw new RangeError(`Invalid calendar date: ${String(date)}`)
+    }
+
+    this.dateObj = plainDate
+    this.dateString = plainDate.toString()
+    this.dayOfMonth = plainDate.day
+    this.daysInMonth = plainDate.daysInMonth
+    this.dayOfWeek = plainDate.dayOfWeek % 7
     this.isWeekend = this.dayOfWeek === 0 || this.dayOfWeek === 6
     this.useUtc = useUtc
-    this.today = today
+    this.today = todayDate
 
     this.isHoliday = !!holidays[this.dateString]
-    this.isNotCurrent = !this.dateObj.isBetween(
-      period.periodStart,
-      period.periodEnd,
-      'd',
-      '[]',
-    )
+    this.isNotCurrent = !isBetweenDates(plainDate, period.periodStart, period.periodEnd, '[]')
 
     Object.keys(extraObj).forEach(key => {
       this[key] = extraObj[key]

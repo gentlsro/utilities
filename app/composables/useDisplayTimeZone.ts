@@ -13,8 +13,8 @@
  * in the browser. Everything else is shown in the zone the code runs in:
  * - a date string without a zone (see `isWallClockDate`) is shown as written
  *   in every zone, so moving it to the server's zone would shift it;
- * - a `Date` or `DateValue` object is often built on each side in its own zone,
- *   such as `$date().startOf('day')`, so moving the browser's object to the
+ * - a `Date` or `Temporal` object is often built on each side in its own zone,
+ *   such as `now().startOfDay()`, so moving the browser's object to the
  *   server's zone would show another day. A `Date` revived from the payload
  *   is read the same way.
  * A value that must hydrate as the same instant in every zone is therefore

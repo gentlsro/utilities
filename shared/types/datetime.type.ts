@@ -1,4 +1,9 @@
-import type { DateValue } from '../utils/$date'
+export type TemporalDate
+  = | Temporal.PlainDate
+    | Temporal.PlainDateTime
+    | Temporal.ZonedDateTime
+    | Temporal.Instant
+    | Temporal.PlainYearMonth
 
-export type Datetime = DateValue | number | string | Date | null | undefined
-export type DatetimeStrict = DateValue | number | string | Date
+export type DatetimeStrict = TemporalDate | Date | number | string
+export type Datetime = DatetimeStrict | null | undefined
