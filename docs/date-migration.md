@@ -109,6 +109,7 @@ No codemod can fix data, so check every place where a date value leaves the app:
 
 - **`DatePicker` & `DateInput` (without `format`):** emit `Temporal.PlainDate` (instead of `DateValue`). `disabledDays` and `allowedDays` callbacks receive `Temporal.PlainDate`.
 - **`DateTimeFullInput`:** emits `Temporal.ZonedDateTime`.
+- **`DatePicker` `multi`:** every click (and Enter or Space) toggles a day, as in other multi-date calendars. A plain click no longer replaces the selection, and Ctrl and Shift (a span of days) do nothing special. The calendar runs on ui-sdk's Calendar; props, emits and the `day` slot are unchanged. In mono_new, `BuildingBlockAttendanceCalendar` uses `multi`.
 - **`Period` (`getPeriod`, `getExtendedPeriod`, `DatePicker` `@update:period`):** `{ periodStart: Temporal.PlainDate, periodEnd: Temporal.PlainDate }`.
 - **`Day` (`day.model.ts`):** `day.dateObj` is `Temporal.PlainDate`. `day.dayOfWeek` remains `0..6` (`DayEnum`) for `excludedDays` compatibility.
 - **`parseValue` (date types without `dateFormat`):** returns `Temporal.ZonedDateTime | undefined`.
