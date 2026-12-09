@@ -38,8 +38,6 @@
     "@nuxt/test-utils": "4.4.0",
     "@nuxtjs/i18n": "10.7.0",
     "@types/jsonwebtoken": "9.0.10",
-    "@unocss/eslint-plugin": "66.13.0",
-    "@unocss/nuxt": "66.13.0",
     "@vue/test-utils": "2.6.0",
     "@vueuse/core": "15.1.0",
     "@vueuse/integrations": "15.1.0",
