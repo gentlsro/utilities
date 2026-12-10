@@ -352,6 +352,7 @@
     "theme": "Theme",
     "auto": "Auto",
     "standard": "Standard colors",
+    "opacity": "Opacity",
     "var(--color-primary)": "Primary",
     "var(--color-secondary)": "Secondary",
     "var(--color-tertiary)": "Tertiary",

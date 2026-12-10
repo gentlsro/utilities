@@ -352,6 +352,7 @@
     "theme": "Téma",
     "auto": "Auto",
     "standard": "Standardní barvy",
+    "opacity": "Krytí",
     "var(--color-primary)": "Primární",
     "var(--color-secondary)": "Sekundární",
     "var(--color-tertiary)": "Terciální",
