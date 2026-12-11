@@ -78,16 +78,29 @@ type DataType
 const defaultConfig = {
   ...defaultUtilitiesConfig,
   files: {
-    uploadHandler: async ({ file, requestHandler, onComplete, onError }) => {
+    uploadHandler: async ({ file, requestHandler, headers, onComplete, onError }) => {
       try {
-        const result = await requestHandler?.(() => uploadFile({ file })) ?? uploadFile({ file })
+        // (`await a?.() ?? b()` would return `b()` unawaited)
+        const result = await (requestHandler?.(() => uploadFile({ file, headers })) ?? uploadFile({ file, headers }))
+        const uploaded = result?.data?.uploadedFiles?.[0]
+
+        // The files server also reports a failed file in a 200 response
+        if (result?.data?.failedFiles?.length || !uploaded?.path) {
+          throw new Error(result?.data?.failedFiles?.[0]?.error ?? 'The server returned no uploaded file')
+        }
 
         file.uploadProgress = 100
         file.hasError = false
-        file.uploadedFile = result
+        file.uploadedFile = {
+          filepath: uploaded.path,
+          newFilename: uploaded.path,
+          originalFilename: uploaded.name,
+          mimetype: uploaded.type,
+          size: uploaded.size,
+        }
 
         for await (const onUploadComplete of file.onUploadCompleteQueue ?? []) {
-          await onUploadComplete(result)
+          await onUploadComplete(uploaded)
         }
 
         onComplete?.(result)
@@ -104,7 +117,7 @@ const defaultConfig = {
     },
     deleteHandler: async ({ file, requestHandler, onComplete, onError }) => {
       try {
-        const result = await requestHandler?.(() => deleteFile({ file })) ?? deleteFile({ file })
+        const result = await (requestHandler?.(() => deleteFile({ file })) ?? deleteFile({ file }))
         onComplete?.(result)
 
         return result
