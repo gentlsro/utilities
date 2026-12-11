@@ -1,6 +1,6 @@
 # Dates: Native `Temporal` Migration Guide
 
-The reference for the date part of [Upgrading to 2.3-vapor](../../UI/docs/en-US/migration-2.3-vapor.md), which lists every
+The reference for the date part of [Upgrading to 3.0](../../UI/docs/en-US/migration-3.0.md), which lists every
 breaking change of the release.
 
 `@gentl/utilities` and `@gentl/ui` use native [Temporal](https://tc39.es/proposal-temporal/) directly instead of `dayjs` or a dayjs-shaped wrapper class.
