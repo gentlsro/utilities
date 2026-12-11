@@ -29,6 +29,7 @@ export function useRefReset<T, Transformed = T>(
   )
   const { onSyncToOrigin, modifyFnc } = opts
 
+  // eslint-disable-next-line vapor/renderer-independent -- only for the legacy `emitName` option; renderer-independent callers pass onSyncToOrigin
   const legacyOwner = opts.emitName ? getCurrentInstance() : null
   const source = toValue(initialValue)
   const baseline = shallowRef(klona(modifyFnc?.(source) ?? source))

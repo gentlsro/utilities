@@ -1,3 +1,4 @@
+// @vapor-exempt deprecated, VDOM-only (reads VNode props); see the @deprecated note below
 import type { ComponentInternalInstance } from 'vue'
 import { camelCase } from 'change-case'
 

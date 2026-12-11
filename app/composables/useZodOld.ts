@@ -1,3 +1,4 @@
+// @vapor-exempt legacy validation API: it names its validation scope after the calling VDOM component's instance
 import { z } from 'zod'
 import { klona } from 'klona/full'
 
