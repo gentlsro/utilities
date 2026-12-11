@@ -1,17 +1,23 @@
 // Server: the requests (one Nuxt app each) whose HTML already carries the theme class
 const appsWithThemeHead = new WeakSet<object>()
 
+type Theme = 'dark' | 'light'
+
 function useThemeState() {
   const prefersDark = usePreferredDark()
-  const themeCookie = useCookie<'dark' | 'light' | undefined>('theme', {
+  const themeCookie = useCookie<Theme | undefined>('theme', {
     domain: usePreferenceCookieDomain(),
   })
   const nuxtApp = useNuxtApp()
 
+  // The source of truth for the theme. The cookie ref is not: `useCookie` replays every write through the async
+  // `cookieStore` change events, so after rapid toggles it briefly holds stale values (see the cookie watcher below)
+  const theme = ref<Theme | undefined>(themeCookie.value)
+
   // Without a cookie the server cannot see the OS preference and renders light: hydration keeps that value, and the
   // first mount stores the preference in the cookie (see `onMounted`), which re-renders in the preferred theme
   const color = computed(() => {
-    return themeCookie.value ?? (nuxtApp.isHydrating ? 'light' : getPreferredColor())
+    return theme.value ?? (nuxtApp.isHydrating ? 'light' : getPreferredColor())
   })
 
   // The `dark` class must be in the server HTML, otherwise a dark page paints light until it mounts. On the server
@@ -26,54 +32,70 @@ function useThemeState() {
   })
 
   // Utils
-  function getPreferredColor(): 'dark' | 'light' {
+  function getPreferredColor(): Theme {
     return prefersDark.value ? 'dark' : 'light'
   }
 
-  function applyColor(theme: 'dark' | 'light') {
+  function readCookieTheme(): Theme | undefined {
+    return document.cookie.match(/(?:^|;\s*)theme=(dark|light)(?:;|$)/)?.[1] as Theme | undefined
+  }
+
+  function applyColor(val: Theme) {
     if (!import.meta.client) {
       return
     }
 
     document.documentElement.classList.remove('dark', 'light')
-    document.documentElement.classList.add(theme)
+    document.documentElement.classList.add(val)
+  }
+
+  function setTheme(val: Theme) {
+    theme.value = val
+    themeCookie.value = val
   }
 
   function toggleDark(val?: boolean) {
-    const theme = val === undefined
+    const next = val === undefined
       ? color.value === 'dark' ? 'light' : 'dark'
       : val ? 'dark' : 'light'
 
-    themeCookie.value = theme
+    setTheme(next)
   }
 
   function reset() {
-    themeCookie.value = getPreferredColor()
+    setTheme(getPreferredColor())
   }
 
-  // Communication across tabs
-  const { data, post } = useBroadcastChannel<string, string>({ name: 'theme' })
-
-  watch(themeCookie, theme => {
-    if (theme) {
-      applyColor(theme)
-      post(theme)
+  watch(theme, val => {
+    if (val) {
+      applyColor(val)
     }
   }, { flush: 'sync' })
 
-  watch(data, theme => {
-    if (theme === themeCookie.value) {
+  // The cookie ref changes on our own writes, on writes from other tabs (`useCookie` syncs them), and on the stale
+  // replays of earlier writes. Only the cookie's current value counts, so a replayed old value never wins. Feeding a
+  // stale replay back into the ref keeps its next write from being skipped as "unchanged"
+  watch(themeCookie, () => {
+    const current = readCookieTheme()
+
+    if (!current) {
       return
     }
 
-    toggleDark(theme === 'dark')
-  })
+    theme.value = current
+
+    if (themeCookie.value !== current) {
+      themeCookie.value = current
+    }
+  }, { flush: 'post' })
 
   onMounted(() => {
+    const current = theme.value ?? getPreferredColor()
+
     if (!themeCookie.value) {
-      themeCookie.value = getPreferredColor()
+      setTheme(current)
     } else {
-      applyColor(themeCookie.value)
+      applyColor(current)
     }
   })
 
