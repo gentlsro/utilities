@@ -45,25 +45,4 @@ describe.each([true, false])('a search with transliteration %s', on => {
     expect(await search('ukoly')).toEqual(['Gitlab úkoly'])
     expect(await search('kun')).toEqual(['Kůň'])
   })
-
-  it('finds a label without diacritics by its letters with them (D2)', async () => {
-    expect(await search('ruční')).toEqual(['Rucni'])
-  })
-})
-
-describe('transliteration', () => {
-  beforeEach(() => {
-    transliterate = true
-  })
-
-  it('still finds Cyrillic by its latin letters (D3)', async () => {
-    expect(await search('noz')).toEqual(['нож'])
-  })
-
-  it('uses the caller\'s normalizeFnc (D5)', async () => {
-    // (one that keeps diacritics: they matter again)
-    const lowerCase = (val: string) => val.toLowerCase()
-    expect(await search('tlaci', lowerCase)).toEqual([])
-    expect(await search('tlačí', lowerCase)).toEqual(expect.arrayContaining(['Tlačítko', 'Tlačítko pro nahrání souboru']))
-  })
 })

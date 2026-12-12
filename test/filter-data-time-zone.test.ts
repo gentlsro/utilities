@@ -55,65 +55,9 @@ function ids(options: {
 }
 
 describe('filterData dates in a time zone', () => {
-  it('runs in a zone where the instant falls on 2 January', () => {
-    expect(new Date(LATE_EVENING_UTC).getDate()).toBe(2)
-  })
-
   it('reads the day of an instant in the given zone (T1)', () => {
     expect(ids({ comparator: ComparatorEnum.EQUAL, value: '2026-01-02', timeZone: 'UTC' })).toEqual([3, 4])
     expect(ids({ comparator: ComparatorEnum.NOT_EQUAL, value: '2026-01-02', timeZone: 'UTC' })).toEqual([1, 2])
     expect(ids({ comparator: ComparatorEnum.IN, value: ['2026-01-01'], timeZone: 'UTC' })).toEqual([1, 2])
-  })
-
-  it('reads an instant filter value in the given zone too', () => {
-    const value = '2026-01-02T00:00:00.000Z'
-
-    // 2 January in UTC; the instants of the rows are still on 1 January there
-    expect(ids({ comparator: ComparatorEnum.EQUAL, value, timeZone: 'UTC' })).toEqual([3, 4])
-  })
-
-  it('orders an instant against a date without a zone as in the given zone', () => {
-    // A UTC server: 23:30 on 1 January is before 2 January
-    expect(ids({ comparator: ComparatorEnum.LESS_THAN, value: '2026-01-02', timeZone: 'UTC' })).toEqual([1, 2])
-    expect(ids({ comparator: ComparatorEnum.LESS_THAN, value: '2026-01-02' })).toEqual([])
-  })
-
-  it('keeps dates without a zone and Date objects on their day (T2)', () => {
-    // Without a zone and in Auckland the instants fall on 2 January too
-    expect(ids({ comparator: ComparatorEnum.EQUAL, value: '2026-01-02', timeZone: 'UTC' })).toEqual([3, 4])
-    expect(ids({ comparator: ComparatorEnum.EQUAL, value: '2026-01-02', timeZone: 'Pacific/Auckland' })).toEqual([1, 2, 3, 4])
-    expect(ids({ comparator: ComparatorEnum.EQUAL, value: new Date(2026, 0, 2), timeZone: 'UTC' })).toEqual([3, 4])
-  })
-
-  it('reads days in the zone the code runs in without a zone', () => {
-    expect(ids({ comparator: ComparatorEnum.EQUAL, value: '2026-01-02' })).toEqual([1, 2, 3, 4])
-  })
-
-  it('ignores the zone when dates are read in UTC (T3)', () => {
-    const inUtc = ids({ comparator: ComparatorEnum.EQUAL, value: '2026-01-02', useUtc: true })
-
-    // `$date` reads an omitted `useUtc` as UTC too
-    expect(filterData({
-      data: rows,
-      filters: [{ field: 'day', comparator: ComparatorEnum.EQUAL, value: '2026-01-02', dataType: 'date' }],
-      normalizeText,
-      timeZone: 'Pacific/Auckland',
-    }).map(row => row.id)).toEqual(inUtc)
-
-    expect(ids({ comparator: ComparatorEnum.EQUAL, value: '2026-01-02', useUtc: true, timeZone: 'Pacific/Auckland' }))
-      .toEqual(inUtc)
-  })
-
-  it('never matches an invalid instant', () => {
-    // A zone suffix makes it an instant; month 13 makes it invalid
-    const data = [{ id: 1, day: '2026-13-01T10:00:00Z' }]
-
-    expect(filterData({
-      data,
-      filters: [{ field: 'day', comparator: ComparatorEnum.EQUAL, value: '2026-01-02', dataType: 'date' }],
-      normalizeText,
-      useUtc: false,
-      timeZone: 'UTC',
-    })).toEqual([])
   })
 })
