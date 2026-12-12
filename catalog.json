@@ -1,0 +1,13 @@
+{
+  "generateUUID": {
+    "usage": "const id = generateUUID()"
+  },
+  "useSearching": {
+    "usage": "const { createSearchIndex } = useSearching()\nconst index = createSearchIndex({ rowsRef: [{ name: 'Praha' }], fuseOptions: { keys: ['name'] } })\nconst matches = index.query('Praha')",
+    "keywords": [
+      "fuzzy search",
+      "search index",
+      "filter"
+    ]
+  }
+}
