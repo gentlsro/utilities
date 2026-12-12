@@ -71,6 +71,16 @@ describe('filterData typed values', () => {
     }).map(row => row.value)
   }
 
+  it('keeps zero but excludes missing amounts on both sides of a range', () => {
+    const values = [null, undefined, -1, 0, 1, 110001]
+    const options = { values, dataType: 'currency' }
+    expect(matches({ ...options, comparator: ComparatorEnum.LESS_THAN_OR_EQUAL, value: 110000 })).toEqual([-1, 0, 1])
+    expect(matches({ ...options, comparator: ComparatorEnum.GREATER_THAN_OR_EQUAL, value: 0 })).toEqual([0, 1, 110001])
+    expect(matches({ ...options, comparator: ComparatorEnum.LESS_THAN, value: 1 })).toEqual([-1, 0])
+    expect(matches({ ...options, comparator: ComparatorEnum.GREATER_THAN, value: -1 })).toEqual([0, 1, 110001])
+    expect(matches({ ...options, comparator: ComparatorEnum.IS_EMPTY, value: undefined })).toEqual([null, undefined])
+  })
+
   it('compares numbers in a list by value, not by their digits', () => {
     const values = [15, 1.5, 0.15, 150, 5, -5]
 

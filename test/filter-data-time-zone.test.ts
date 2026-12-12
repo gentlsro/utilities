@@ -78,6 +78,31 @@ describe('filterData dates in a time zone', () => {
     expect(ids({ comparator: ComparatorEnum.LESS_THAN, value: '2026-01-02' })).toEqual([])
   })
 
+  it.each(['date', 'dateSimple', 'datetime', 'timestamp'] as const)('compares %s bounds at display precision', dataType => {
+    const data = [
+      { day: '2024-04-10T21:59:59Z' },
+      { day: '2024-04-11T00:00:00Z' },
+      { day: '2024-04-11T21:59:59Z' },
+      { day: '2024-04-11T22:00:00Z' },
+    ]
+    const result = filterData({
+      data,
+      filters: [
+        { field: 'day', dataType, comparator: ComparatorEnum.GREATER_THAN_OR_EQUAL, value: '2024-04-11' },
+        { field: 'day', dataType, comparator: ComparatorEnum.LESS_THAN_OR_EQUAL, value: '2024-04-11' },
+      ],
+      normalizeText,
+      useUtc: false,
+      timeZone: 'Europe/Prague',
+    })
+
+    if (dataType === 'date' || dataType === 'dateSimple') {
+      expect(result).toEqual([data[1], data[2]])
+    } else {
+      expect(result).toEqual(dataType === 'timestamp' ? [data[1]] : [])
+    }
+  })
+
   it('keeps dates without a zone and Date objects on their day (T2)', () => {
     // Without a zone and in Auckland the instants fall on 2 January too
     expect(ids({ comparator: ComparatorEnum.EQUAL, value: '2026-01-02', timeZone: 'UTC' })).toEqual([3, 4])

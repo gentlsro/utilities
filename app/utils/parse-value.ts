@@ -35,6 +35,7 @@ function handleParseValue(payload: {
 
   switch (dataType) {
     case 'number':
+    case 'currency':
     case 'percent':
       return Number(value)
 
@@ -42,7 +43,7 @@ function handleParseValue(payload: {
     case 'datetime':
     case 'timestamp':
     case 'yearMonth': {
-      const parsed = toZonedDateTime(value, { utc: useUtc })
+      const parsed = toZonedDateTime(value, { utc: dataType === 'timestamp' || useUtc })
 
       if (!parsed) {
         return undefined

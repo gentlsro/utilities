@@ -12,6 +12,19 @@ import { isSerializedInstant } from '../../shared/utils/is-wall-clock-date'
 import { isBooleanDataType, parseBool } from '../utils/boolean-value'
 import { transliterate } from '../utils/transliterate'
 
+export function getFilterRowValue<T extends IItem>(
+  row: T,
+  filter: Pick<IFilterDataItem<T>, 'field' | 'format' | 'filterFormat'>,
+) {
+  if (filter.filterFormat) {
+    return filter.filterFormat(row)
+  }
+
+  const raw = get(row, filter.field)
+
+  return filter.format ? filter.format(row, raw) : raw
+}
+
 export type IFilterDataItem<T extends IItem = IItem> = {
   field: ObjectKey<T>
   filterField?: ObjectKey<T>
@@ -293,9 +306,13 @@ function compareFilterValue(filter: IPreparedFilter, rowValue: any, value: any) 
   const emptyRowValue = kind === 'number' ? rowValue : formattedRowValue
 
   const compareOrder = (a: any, b: any) => {
+    if ((kind === 'number' || kind === 'date') && (isNil(a) || isNil(b))) {
+      return undefined
+    }
+
     if (kind === 'date') {
-      if (isNil(a) || isNil(b)) {
-        return undefined
+      if (dataType === 'date' || dataType === 'dateSimple') {
+        return Temporal.PlainDate.compare(a.toPlainDate(), b.toPlainDate())
       }
 
       return Temporal.Instant.compare(a.toInstant(), b.toInstant())
@@ -407,7 +424,8 @@ function prepareFilter(payload: IFilterReadOptions & {
     dataType,
     kind: getFilterValueKind(dataType, payload),
     textFnc,
-    useUtc,
+    // The timestamp formatter always displays UTC, even when datetime is local.
+    useUtc: dataType === 'timestamp' || dataType === 'timestampSimple' ? true : useUtc,
     timeZone,
   }
 }
@@ -462,13 +480,7 @@ export function filterData<T extends IItem = IItem>(options: IFilterDataOptions<
         return
       }
 
-      let rowValue: any = get(row, filter.field)
-
-      if (filter.filterFormat) {
-        rowValue = filter.filterFormat(row)
-      } else if (filter.format) {
-        rowValue = filter.format(row, rowValue)
-      }
+      const rowValue = getFilterRowValue(row, filter)
 
       const isFilterValid = matchFilter({
         filter: prepared,
