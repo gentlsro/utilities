@@ -1,11 +1,8 @@
-// TODO: Fix worker version
 import Fuse from 'fuse.js'
-import type { FuseResult } from 'fuse.js'
-import { klona } from 'klona/full'
+import type { FuseOptionKey, FuseResult } from 'fuse.js'
 
 // Types
 import type { IItem } from '../../shared/types/item.type'
-import type { ObjectKey } from '../../shared/types/object-key.type'
 
 // Functions
 import { useText } from './useText'
@@ -23,151 +20,135 @@ export function removeCommas(str: string) {
   return str
 }
 
+type SearchSource<T extends IItem> = {
+  rowsRef: MaybeRefOrGetter<T[]>
+  columnsRef?: MaybeRefOrGetter<IItem[]>
+  fuseOptions: IFuseOptions
+  normalizeFnc?: (val: string) => string
+  fuseSearchToken?: "'" | '=' | '!' | '^' | '!^' | '$' | '!$'
+}
+
+type SearchRequest<T extends IItem> = SearchSource<T> & {
+  searchRef?: MaybeRefOrGetter<string>
+  /** @deprecated Ignored. Both search APIs run on the calling thread. */
+  useWorker?: boolean
+  _extra?: { hasExactMatch?: boolean }
+}
+
 export function useSearching() {
   const rC = useRuntimeConfig()
   const { normalizeText } = useText()
 
-  const searchDataCore = <T extends IItem>(payload: {
-    search?: string
-    rows: T[]
-    columns?: IItem[]
-    fuseOptions: IFuseOptions
-    useWorker?: boolean
-    normalizeFnc?: (val: string) => string
-    transliterate?: boolean
-    fuseSearchToken?: "'" | '=' | '!' | '^' | '!^' | '$' | '!$'
-    _extra?: { hasExactMatch?: boolean }
-  }): FuseResult<T>[] => {
-    const {
-      search: searchString = '',
-      rows,
-      columns,
-      fuseOptions,
-      fuseSearchToken,
-      transliterate: shouldTransliterate = false,
-      _extra,
-    } = payload
+  const normalizeTransliterated = (text: string) => normalizeText(transliterate(text, { returnUnmatched: true }))
 
-    // (transliterated, Cyrillic becomes latin and the letters it does not map keep their base letter: í is i, not
-    // dropped, so "tlaci" finds "Tlačítko")
-    const normalizeFnc = payload.normalizeFnc ?? (shouldTransliterate
-      ? (text: string) => normalizeText(transliterate(text, { returnUnmatched: true }))
-      : normalizeText)
+  function normalizer(custom?: (value: string) => string) {
+    return custom ?? (rC.public.transliterate ? normalizeTransliterated : normalizeText)
+  }
 
-    const search = normalizeFnc(searchString)
-    const optionsClone = klona(fuseOptions)
+  function buildIndex<T extends IItem>(payload: SearchSource<T>) {
+    const { fuseOptions } = payload
+    const normalizeFnc = normalizer(payload.normalizeFnc)
+    // Index the source records directly. Removing dots to build a flat copy made
+    // "address.city" overwrite "addresscity" and changed the keys in match metadata.
+    const columns = toValue(payload.columnsRef)
+    const normalizeValue = (value: unknown) => normalizeFnc(removeCommas(String(value ?? '')))
+    const keys = fuseOptions.keys.map((key: FuseOptionKey<T> | ((row: T) => string), index) => {
+      if (typeof key === 'function') {
+        return { name: `_${index}`, getFn: (row: T) => normalizeValue(key(row)) }
+      }
 
+      const option = typeof key === 'string' || Array.isArray(key) ? { name: key } : key
+      const column = columns?.find(col => col.name === option.name)
+
+      return {
+        ...option,
+        getFn(row: T) {
+          if (column) {
+            const value = get(row, column.field)
+
+            return normalizeValue(column.format ? column.format(row, value) : value)
+          }
+
+          const value = option.getFn
+            ? option.getFn(row)
+            : fuseOptions.getFn
+              ? fuseOptions.getFn(row, option.name)
+              : get(row, option.name)
+
+          return Array.isArray(value) ? value.map(normalizeValue) : normalizeValue(value)
+        },
+      }
+    })
+
+    return new Fuse(toValue(payload.rowsRef), { threshold: 0.4, ...fuseOptions, keys, includeScore: true })
+  }
+
+  function query<T extends IItem>(source: SearchRequest<T>, text: string, index: () => Fuse<T>): FuseResult<T>[] {
+    const { fuseOptions, fuseSearchToken } = source
+    const normalize = normalizer(source.normalizeFnc)
+    const search = normalize(removeCommas(text))
     if (!search) {
-      return rows.map((row, idx) => ({ item: row, refIndex: idx }))
+      if (source._extra) {
+        source._extra.hasExactMatch = false
+      }
+
+      return toValue(source.rowsRef).map((item, refIndex) => ({ item, refIndex }))
     }
 
-    const pattern = fuseOptions.useExtendedSearch && fuseSearchToken
-      ? `${fuseSearchToken}"${search}"`
-      : search
+    let pattern = search
+    if (fuseOptions.useExtendedSearch && fuseSearchToken) {
+      // Fuse places the suffix operator after the quoted term, even when inverted.
+      pattern = fuseSearchToken.endsWith('$')
+        ? `${fuseSearchToken === '!$' ? '!' : ''}"${search}"$`
+        : `${fuseSearchToken}"${search}"`
+    }
 
-    const colsByName = columns?.reduce((agg, col) => {
-      const colName = col.name as ObjectKey<T>
-      agg[colName] = col
+    const fuse = index()
+    const result = fuse.search(pattern)
+    if (source._extra) {
+      // Read the normalized values already in the index. This also covers array
+      // fields without enabling match offsets or re-running consumer formatters.
+      const records = fuse.getIndex().records
+      source._extra.hasExactMatch = result.some(({ matches, refIndex }) => {
+        if (matches) {
+          return matches.some(match => match.value === search)
+        }
 
-      return agg
-    }, {} as Record<ObjectKey<T> | string, IItem<T>>)
+        const fields = records[refIndex]?.$
 
-    const columnsRelevant = (optionsClone.keys as unknown as string[]).map((key, idx) => {
-      const col = colsByName?.[key]
-      if (col) {
-        return col
-      }
-
-      if (typeof key === 'function') {
-        return { field: `_${idx}`, name: `_${idx}`, format: key }
-      }
-
-      return { name: key, field: key as any }
-    })
-
-    const rowsRelevantData = rows.map<Record<string, any>>(row => {
-      return columnsRelevant.reduce<Record<string, any>>((agg, col) => {
-        agg[removeDots(col.name)] = normalizeFnc(
-          removeCommas(
-            'format' in col && col.format
-              ? String(col.format(row, get(row, col.field)))
-              : String(get(row, col.field)),
-          ),
-        )
-
-        return agg
-      }, {})
-    })
-
-    optionsClone.keys = columnsRelevant.map(col => removeDots(col.name))
-
-    let result: FuseResult<T>[] = []
-
-    result = handleSearch(pattern, rowsRelevantData, optionsClone) as FuseResult<T>[]
-
-    if (_extra) {
-      _extra.hasExactMatch = result.some(item => {
-        return item.matches?.some(match => match.value === search)
+        return fields && Object.values(fields).some(field => Array.isArray(field)
+          ? field.some(entry => entry.v === search)
+          : field.v === search)
       })
     }
 
-    return result.map(item => {
-      item.item = rows[item.refIndex] as T
-
-      return item
-    })
+    return result
   }
 
-  const handleSearch = <T extends IItem>(
-    pattern: string,
-    items: T[],
-    options: IFuseOptions,
-  ) => {
-    options = { threshold: 0.4, ...options, includeScore: true }
+  /** Reuse one lazy index across queries. Supply reactive rows or replace the array in a shallow ref. */
+  function createSearchIndex<T extends IItem>(source: SearchSource<T>) {
+    const index = computed(() => buildIndex(source))
 
-    const fuse = new Fuse(items, options)
-
-    // @ts-expect-error Weird fuse.js typing
-    return fuse.search(pattern, options)
+    return {
+      query(text: string, extra?: SearchRequest<T>['_extra']) {
+        return query(extra ? { ...source, _extra: extra } : source, text, () => index.value)
+      },
+    }
   }
 
-  const searchDataSync = <T extends IItem>(payload: {
-    searchRef?: MaybeRefOrGetter<string>
-    rowsRef: MaybeRefOrGetter<Array<T>>
-    columnsRef?: MaybeRefOrGetter<Array<IItem>>
-    fuseOptions: IFuseOptions
-    useWorker?: boolean
-    normalizeFnc?: (val: string) => string
-    fuseSearchToken?: "'" | '=' | '!' | '^' | '!^' | '$' | '!$'
-    _extra?: { hasExactMatch?: boolean }
-  }): FuseResult<T>[] => {
-    const {
-      searchRef,
-      rowsRef,
-      columnsRef,
+  function searchDataSync<T extends IItem>(payload: SearchRequest<T>): FuseResult<T>[] {
+    const text = toValue(payload.searchRef) ?? ''
 
-      ...options
-    } = payload
-
-    const search = toValue(searchRef)
-    const rows = toValue(rowsRef)
-    const columns = toValue(columnsRef)
-
-    return searchDataCore({
-      search,
-      rows,
-      columns,
-      transliterate: rC.public.transliterate,
-      ...options,
-    })
+    return query(payload, text, () => buildIndex(payload))
   }
 
   // Preserve the asynchronous public API for existing consumers.
   const searchData = async <T extends IItem>(
-    payload: Parameters<typeof searchDataSync<T>>[0],
+    payload: SearchRequest<T>,
   ): Promise<FuseResult<T>[]> => searchDataSync(payload)
 
   return {
+    createSearchIndex,
     searchData,
     searchDataSync,
   }

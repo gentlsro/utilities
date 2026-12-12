@@ -1,0 +1,11 @@
+{
+  "indexed-search": {
+    "description": "Filter local rows as the query changes without rebuilding the search index on every keystroke.",
+    "apis": ["useSearching"],
+    "keywords": ["fuzzy search", "reactive data", "large list", "client side"],
+    "notes": [
+      "Create the index once during setup. Query it inside a computed value.",
+      "Replace rows.value when new data arrives. A shallow ref does not track edits inside a row."
+    ]
+  }
+}

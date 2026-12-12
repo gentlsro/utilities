@@ -7,8 +7,6 @@ export default defineNuxtConfig({
   modules: [
     '@vueuse/nuxt',
     '@nuxtjs/i18n',
-    '@nuxt/scripts',
-    '@nuxt/eslint',
   ],
 
   $meta: {
@@ -56,11 +54,11 @@ export default defineNuxtConfig({
 
       imports: [
         // Types
-        { name: 'Datetime', from: resolve('./shared/types/datetime'), type: true },
-        { name: 'DatetimeStrict', from: resolve('./shared/types/datetime'), type: true },
-        { name: 'TemporalDate', from: resolve('./shared/types/datetime'), type: true },
-        { name: 'IItem', from: resolve('./shared/types/item'), type: true },
-        { name: 'ObjectKey', from: resolve('./shared/types/object-key'), type: true },
+        { name: 'Datetime', from: resolve('./shared/types/datetime.type.ts'), type: true },
+        { name: 'DatetimeStrict', from: resolve('./shared/types/datetime.type.ts'), type: true },
+        { name: 'TemporalDate', from: resolve('./shared/types/datetime.type.ts'), type: true },
+        { name: 'IItem', from: resolve('./shared/types/item.type.ts'), type: true },
+        { name: 'ObjectKey', from: resolve('./shared/types/object-key.type.ts'), type: true },
 
         // Utils
         { name: 'z', from: 'zod' },
@@ -86,18 +84,18 @@ export default defineNuxtConfig({
           'parseDatePattern',
         ].map(name => ({
           name,
-          from: resolve('./shared/utils/date'),
+          from: resolve('./shared/utils/date.ts'),
         })),
-        { name: '$t', from: resolve('./shared/utils/$t') },
-        { name: 'generateUUID', from: resolve('./shared/utils/generate-uuid') },
+        { name: '$t', from: resolve('./shared/utils/$t.ts') },
+        { name: 'generateUUID', from: resolve('./shared/utils/generate-uuid.ts') },
 
         // Object helpers (native)
         ...['get', 'set', 'has', 'toPath', 'pick', 'omit', 'isNil', 'isEmpty', 'isPlainObject'].map(name => ({
           name,
-          from: resolve('./shared/utils/object-path'),
+          from: resolve('./shared/utils/object-path.ts'),
         })),
-        { name: 'isEqual', from: resolve('./shared/utils/is-equal') },
-        { name: 'merge', from: resolve('./shared/utils/merge') },
+        { name: 'isEqual', from: resolve('./shared/utils/is-equal.ts') },
+        { name: 'merge', from: resolve('./shared/utils/merge.ts') },
       ],
     },
 

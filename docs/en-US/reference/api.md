@@ -178,6 +178,27 @@ return res.map(r => r.item)
 searchData({ searchRef: q, rowsRef: rows })
 ```
 
+### createSearchIndex
+
+For repeated queries, create the index once during setup. It builds on the first
+non-empty query and tracks reactive fields read by the index. Use a shallow ref
+for large immutable datasets and replace its array when the data changes.
+
+```ts
+const rows = shallowRef([{ id: 1, address: { city: 'Praha' } }])
+const search = ref('')
+const { createSearchIndex } = useSearching()
+const index = createSearchIndex({
+  rowsRef: rows,
+  fuseOptions: { keys: ['address.city'] },
+})
+const matches = computed(() => index.query(search.value).map(hit => hit.item))
+```
+
+All three search methods run on the calling thread. `searchData` retains its
+Promise return type for compatibility. The deprecated `useWorker` option has no effect.
+Match keys retain the original dotted paths.
+
 ### `useFiltering()` → `filterData()`, `handleFilter()`
 
 **Correct usage**
