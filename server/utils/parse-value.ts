@@ -1,3 +1,4 @@
+import { useRuntimeConfig } from 'nuxt/server'
 import { isNil } from '../../shared/utils/object-path'
 import type { ExtendedDataType } from '$dataType'
 

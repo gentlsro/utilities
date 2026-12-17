@@ -41,17 +41,9 @@ export default defineNuxtConfig({
       domain: '',
     },
   },
-  future: {
-    compatibilityVersion: 5,
-  },
-
-  // These layers and Nuxt Image use Nitro's server autoimports under compatibility version 5.
-  experimental: { nitroAutoImports: true },
 
   nitro: {
     imports: {
-      dirsScanOptions: { fileFilter: () => false },
-
       imports: [
         // Types
         { name: 'Datetime', from: resolve('./shared/types/datetime.type.ts'), type: true },
@@ -98,7 +90,6 @@ export default defineNuxtConfig({
         { name: 'merge', from: resolve('./shared/utils/merge.ts') },
       ],
     },
-
   },
 
   hooks: {

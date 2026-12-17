@@ -15,10 +15,11 @@
     "postinstall": "nuxt prepare"
   },
   "peerDependencies": {
+    "nuxt": "^4.7.0 || ^5.0.0-alpha.0",
     "vue": "^3.6.0-rc.17"
   },
   "dependencies": {
-    "@nuxtjs/i18n": "10.7.0",
+    "@nuxtjs/i18n": "10.8.0",
     "@vueuse/core": "15.1.0",
     "@vueuse/integrations": "15.1.0",
     "@vueuse/math": "15.1.0",
@@ -29,7 +30,6 @@
     "defu": "6.1.7",
     "fuse.js": "7.5.0",
     "klona": "2.0.6",
-    "nuxt": "4.7.0",
     "oxc-parser": "0.140.0",
     "temporal-polyfill": "1.0.9",
     "utility-types": "3.11.0",
@@ -39,6 +39,8 @@
     "@nuxt/test-utils": "4.4.0",
     "eslint": "10.16.0",
     "happy-dom": "21.0.4",
+    "nitro": "3.0.261211-rc",
+    "nuxt": "5.0.0-alpha.0",
     "typescript": "npm:typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2",
     "vitest": "5.1.2",
     "vue": "3.6.0-rc.17",
