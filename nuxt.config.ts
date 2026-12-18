@@ -102,7 +102,21 @@ export default defineNuxtConfig({
   },
 
   hooks: {
-    ready: prepareLocalNuxtLayers,
+    ready(nuxt) {
+      // Consuming apps choose their own compiler and mapper.
+      if (nuxt.options.rootDir === resolve('.')) {
+        const appTsConfig = {
+          ...nuxt.options.typescript.appTsConfig,
+          contentMappers: [
+            { package: '@vue/content-mapper', include: ['../app/**/*', '../test/**/*', '../recipes/**/*'] },
+          ],
+        }
+
+        nuxt.options.typescript.appTsConfig = appTsConfig
+      }
+
+      return prepareLocalNuxtLayers(nuxt)
+    },
   },
 
   i18n: {

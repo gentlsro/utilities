@@ -7,6 +7,12 @@ this layer's manifest alongside Vue. When extending UI or ExtendedUI, use that
 layer's manifest instead. The host chooses whether to register `@nuxt/scripts`
 or `@nuxt/eslint`. Add them to the host's `modules` if you rely on their features.
 
+## Type checking
+
+Run `pnpm typecheck` from the layer checkout. Nuxt adds the [Vue content mapper](https://github.com/vuejs/language-tools/pull/6170)
+to the generated app config only when this layer is the root. TypeScript 7.1 checks all four Nuxt projects.
+The API catalog uses the TypeScript 6 JavaScript API under the `typescript-browser` alias.
+
 ## API catalog
 
 Run the catalog from the consuming Nuxt app with Bun and Vue installed.
