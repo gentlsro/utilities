@@ -30,7 +30,7 @@ export type IZodValidationOptions = {
 
   /**
    * We can mark the zod instance as watch only, which means most of the functionality
-   * inside the `useZod` will be disabled
+   * inside `useZodOld` will be disabled
    *
    * This is useful when we have a zod validation schema in a parent and the
    * child component just accesses the validation

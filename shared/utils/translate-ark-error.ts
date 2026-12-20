@@ -3,10 +3,15 @@ import type { ArkError } from 'arktype'
 // Extended error type to access runtime properties that arktype provides
 type ArkErrorExtended = ArkError & {
   rule?: unknown
+  exclusive?: boolean
   actual?: string
   expected?: string
   description?: string
   problem?: string
+  proto?: { name?: string }
+  unit?: unknown
+  errors?: ArkErrorExtended[]
+  meta?: { message?: unknown }
 }
 
 /**
@@ -35,27 +40,60 @@ export function arkError(options: {
   }
 }
 
+function translateTypeError(
+  err: ArkErrorExtended,
+  $t: (key: string, params?: Record<string, unknown>) => string,
+) {
+  if (err.actual === 'undefined' || err.actual === 'null') {
+    return $t('ark.errors.required')
+  }
+
+  // Normalize "a number" -> "number", "an array" -> "array", Date -> "date"
+  const rawExpected = err.proto?.name
+    ? err.proto.name.toLowerCase()
+    : String(err.expected ?? '').replace(/^an?\s+/i, '').toLowerCase()
+  const typeKey = `ark.types.${rawExpected}`
+  const translatedType = $t(typeKey)
+
+  return $t('ark.errors.type', {
+    expected: translatedType !== typeKey ? translatedType : rawExpected,
+  })
+}
+
 /**
- * Translates an ArkType error to a localized message
- * Similar to how zod-translation.ts works for Zod
+ * Translates an ArkType error to a localized message.
+ * Preserves explicit custom messages set via `ctx.reject({ message })`,
+ * `arkError({ message })`, or `.configure({ message })`.
  */
 export function translateArkError(
   error: ArkError,
   $t: (key: string, params?: Record<string, unknown>) => string,
 ): string {
   const err = error as ArkErrorExtended
-  const code = err.code as string
 
-  // Special handling for email - detect by expected/description containing "email"
-  // This catches email validation regardless of the specific error code
+  // Preserve explicit schema-defined custom messages before translating built-in codes.
+  if ((Object.hasOwn(err, 'message') || err.meta?.message != null) && err.message) {
+    return err.message
+  }
+
+  const code = err.code as string
   const expectedStr = String(err.expected ?? '').toLowerCase()
   const descriptionStr = String(err.description ?? '').toLowerCase()
 
+  // ArkType 2.2 emits built-in format keywords as pattern/predicate errors with known descriptions.
   if (expectedStr.includes('email') || descriptionStr.includes('email')) {
     return $t('ark.errors.email')
   }
+  if (code === 'predicate' || code === 'pattern') {
+    if (err.description === 'a URL string') {
+      return $t('ark.errors.url')
+    }
+    if (err.description === 'a UUID') {
+      return $t('ark.errors.uuid')
+    }
+  }
 
-  // ArkType reports a list's length with the codes a string's has (`minLength`, `maxLength`)
+  // ArkType reports a list's length with the codes a string's has (`minLength`, `maxLength`, `exactLength`)
   const isList = Array.isArray(err.data)
 
   switch (code) {
@@ -80,35 +118,33 @@ export function translateArkError(
         actual: err.actual,
       })
 
+    case 'exactLength':
+      if (isList) {
+        return $t('ark.errors.array.exactlyLength', { length: err.rule, actual: err.actual })
+      }
+
+      return $t('ark.errors.exactLength', {
+        length: err.rule,
+        actual: err.actual,
+      })
+
     // Value constraints
     case 'min':
-      return $t('ark.errors.min', {
+      return $t(err.exclusive ? 'ark.errors.minExclusive' : 'ark.errors.min', {
         min: err.rule,
         actual: err.actual,
       })
 
     case 'max':
-      return $t('ark.errors.max', {
+      return $t(err.exclusive ? 'ark.errors.maxExclusive' : 'ark.errors.max', {
         max: err.rule,
         actual: err.actual,
       })
 
     // Type errors
-    case 'domain': {
-      // Normalize "a number" → "number", "an array" → "array"
-      const rawExpected = String(err.expected ?? '').replace(/^an?\s+/i, '')
-      const typeKey = `ark.types.${rawExpected}`
-      const translatedType = $t(typeKey)
-      const was = error.actual
-
-      if (was === 'undefined' || was === 'null') {
-        return $t('ark.errors.required')
-      }
-
-      return $t('ark.errors.type', {
-        expected: translatedType !== typeKey ? translatedType : rawExpected,
-      })
-    }
+    case 'domain':
+    case 'proto':
+      return translateTypeError(err, $t)
 
     // Required/missing
     case 'required':
@@ -137,11 +173,26 @@ export function translateArkError(
     case 'date':
     case 'string.date':
     case 'string.date.iso':
+    case 'before':
+    case 'after':
       return $t('ark.errors.date')
 
-    // Union errors
-    case 'union':
+    // Literal / union errors
+    case 'unit':
+      return $t('ark.errors.oneOf', {
+        expected: String(err.unit ?? err.expected ?? ''),
+      })
+
+    case 'union': {
+      const branches = err.errors ?? []
+      if (branches.length && branches.every(branch => branch.code === 'unit')) {
+        return $t('ark.errors.oneOf', {
+          expected: branches.map(branch => String(branch.unit)).join(', '),
+        })
+      }
+
       return $t('ark.errors.union')
+    }
 
     // Array constraints
     case 'atLeastLength':
@@ -166,6 +217,11 @@ export function translateArkError(
       })
 
     // Number constraints
+    case 'divisor':
+      return err.rule === 1
+        ? $t('ark.errors.integer')
+        : $t('ark.errors.divisibleBy', { divisor: err.rule })
+
     case 'divisibleBy':
       return $t('ark.errors.divisibleBy', {
         divisor: err.rule,
@@ -187,9 +243,7 @@ export function translateArkError(
         key: err.data,
       })
 
-    // Handle predicate errors (custom narrow validations)
-    // When using arkError({ message: $t('...') }), the message is already translated
-    // and stored in `expected`, so we return it directly
+    // Handle predicate errors (custom narrow validations without explicit message)
     case 'predicate': {
       if (err.expected) {
         return err.expected

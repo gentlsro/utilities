@@ -267,7 +267,7 @@ Returns: `files`, `allFiles`, `injectedFiles`, `clearFiles()`
 
 ### Zod
 
-`useZod()`, `useZodOld()`, `buildZodFromJson()`, `translateZodIssue`, `ZOD_VALIDATORS`. `useZod` requires `libs/UI`.
+`useZodOld()`, `buildZodFromJson()`, `translateZodIssue`, `ZOD_VALIDATORS`. Form validation (`useValidation()`) lives in `libs/UI`.
 
 ### ArkType
 
@@ -283,7 +283,7 @@ Returns: `files`, `allFiles`, `injectedFiles`, `clearFiles()`
 - `libs/Utilities/app/composables/useDateUtils.ts`, `useNumber.ts`, `useDuration.ts`
 - `libs/Utilities/app/utils/format-value.ts`, `parse-value.ts`, `get-fast.ts`, `set-fast.ts`
 - `libs/Utilities/app/models/filter-item.model.ts`, `sort-item.model.ts`, `group-item.model.ts`, `summary-item.model.ts`
-- `libs/Utilities/app/composables/useSearching.ts`, `useFiltering.ts`, `useSorting.ts`, `useGrouping.ts`, `useSummaries.ts`, `useFiles.ts`, `useZod.ts`
+- `libs/Utilities/app/composables/useSearching.ts`, `useFiltering.ts`, `useSorting.ts`, `useGrouping.ts`, `useSummaries.ts`, `useFiles.ts`, `useZodOld.ts`
 - `libs/Utilities/app/models/file.model.ts`
 - `libs/UI/app/components/Inputs/DurationInput/DurationInput.vue`
 - `libs/UI/app/components/Table/TableTotalRows.vue`

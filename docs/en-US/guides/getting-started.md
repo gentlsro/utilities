@@ -57,7 +57,7 @@ enum ComparatorEnum {
 ## Caveats
 
 - Default `deleteFile()` only logs. Override `files.deleteHandler` for real delete.
-- `useZod()` requires `libs/UI`.
+- Form validation (`useValidation()`) lives in `libs/UI`.
 - Locale defaults vary: `config.ts` uses `en-US`; `locales.constant.ts` has `cs-CZ`.
 
 ## Assumptions / TODO
@@ -69,5 +69,5 @@ enum ComparatorEnum {
 - `libs/Utilities/config.ts`, `modules/utilities.module.ts`, `nuxt.config.ts`
 - `libs/Core/utilities-config.ts`
 - `libs/Utilities/app/utils/format-value.ts`, `parse-value.ts`
-- `libs/Utilities/app/composables/useFiles.ts`, `useSummaries.ts`, `useZod.ts`
+- `libs/Utilities/app/composables/useFiles.ts`, `useSummaries.ts`, `useZodOld.ts`
 - `libs/Utilities/app/models/file.model.ts`, `app/utils/upload-file.ts`, `delete-file.ts`

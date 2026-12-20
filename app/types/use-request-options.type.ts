@@ -19,7 +19,7 @@ export type UseRequestOptions<T = any> = {
   modifyFnc?: (obj: any) => any
 
   /**
-   * Ark validation output (the result from `useArk`)
+   * Validation output (the `validation` object from `useValidation`)
    */
   validation?: IValidation
 

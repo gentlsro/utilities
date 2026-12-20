@@ -12,7 +12,7 @@ export type UseFnPayload<T = any> = {
   modifyResultFn?: (response: any) => any
 
   /**
-   * Ark validation output (the result from `useArk`)
+   * Validation output (the `validation` object from `useValidation`)
    */
   validation?: IValidation
 
