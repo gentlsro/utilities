@@ -1,91 +1,87 @@
-// @ts-nocheck
 import type { DataType } from '$dataType'
-import type { ZodAny, ZodArray, ZodBoolean, ZodCustom, ZodDate, ZodNumber, ZodObject, ZodString, ZodUnknown } from 'zod'
+import { z } from 'zod'
+import { ZOD_VALIDATORS } from '../constants/zod-validators'
+import { $t } from '../utils/$t'
+import { isNil } from '../../shared/utils/object-path'
 
-export function buildZodFromJson(payload: {
-  schema: IItem
-  dataType: DataType
-}) {
-  const { schema, dataType } = payload
+export type JsonLiteral = string | number | boolean
 
-  let zodSchema: ZodNumber | ZodBoolean | ZodString | ZodObject | ZodArray | ZodDate | ZodAny | ZodUnknown | ZodCustom
+export type JsonFieldRules = {
+  required?: boolean
+  minLength?: number
+  maxLength?: number
+  min?: number
+  max?: number
+  pattern?: string | RegExp
+  enum?: readonly JsonLiteral[]
+  array?: boolean
+}
+
+function withBounds<T extends z.ZodNumber | z.ZodString>(schema: T, rules: JsonFieldRules): T {
+  let next = schema
+  if (typeof rules.minLength === 'number') {
+    next = next.min(rules.minLength) as T
+  }
+  if (typeof rules.maxLength === 'number') {
+    next = next.max(rules.maxLength) as T
+  }
+  if (typeof rules.min === 'number') {
+    next = next.min(rules.min) as T
+  }
+  if (typeof rules.max === 'number') {
+    next = next.max(rules.max) as T
+  }
+
+  return next
+}
+
+function baseSchema(rules: JsonFieldRules, dataType: DataType): z.ZodType {
+  if (rules.enum && rules.enum.length > 0) {
+    return z.literal([...rules.enum])
+  }
 
   switch (dataType) {
     case 'number':
-      zodSchema = z.number()
-      break
+      return withBounds(z.number(), rules)
 
     case 'boolean':
-      zodSchema = z.boolean()
-      break
+      return z.boolean()
 
-    case 'string':
-      zodSchema = z.string()
-      break
+    case 'string': {
+      const bounded = withBounds(z.string(), rules)
+      if (!rules.pattern) {
+        return bounded
+      }
+
+      return bounded.regex(typeof rules.pattern === 'string' ? new RegExp(rules.pattern) : rules.pattern)
+    }
 
     case 'date':
-      zodSchema = z
-        .custom<Datetime>()
-        .refine(value => ZOD_VALIDATORS.validDate(value))
-
-      break
+      return z.custom<Datetime>().refine(value => ZOD_VALIDATORS.validDate(value))
 
     default:
-      zodSchema = z.unknown()
-      break
+      return z.unknown()
   }
+}
 
-  // Min length
-  if (schema.minLength) {
-    // @ts-expect-error
-    zodSchema = zodSchema.min(schema.minLength)
-  }
+export function buildZodFromJson(payload: {
+  schema: JsonFieldRules
+  dataType: DataType
+}): z.ZodType {
+  const { schema: rules, dataType } = payload
+  let zodSchema = baseSchema(rules, dataType)
 
-  // Max length
-  if (schema.maxLength) {
-    // @ts-expect-error
-    zodSchema = zodSchema.max(schema.maxLength)
-  }
-
-  // Min
-  if (schema.min) {
-    // @ts-expect-error
-    zodSchema = zodSchema.min(schema.min)
-  }
-
-  // Max
-  if (schema.max) {
-    // @ts-expect-error
-    zodSchema = zodSchema.max(schema.max)
-  }
-
-  // Pattern
-  if (schema.pattern) {
-    // @ts-expect-error
-    zodSchema = zodSchema.regex(schema.pattern)
-  }
-
-  // Enum
-  if (schema.enum) {
-    // @ts-expect-error
-    zodSchema = zodSchema.enum(schema.enum)
-  }
-
-  // Array
-  if (schema.array) {
+  if (rules.array) {
     zodSchema = zodSchema.array()
   }
 
-  // Not required
-  if (!schema.required) {
-    // @ts-expect-error
+  if (!rules.required) {
     zodSchema = zodSchema.nullish()
   }
 
-  // Required and custom
-  if (schema.required && dataType === 'custom') {
-    zodSchema = zodSchema.refine((val: any) => !isNil(val), {
-      message: $t('zod.errors.required'),
+  if (rules.required && dataType === 'custom') {
+    zodSchema = zodSchema.refine(val => !isNil(val), {
+      error: () => $t('zod.errors.required'),
     })
   }
 

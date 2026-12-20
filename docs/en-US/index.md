@@ -23,7 +23,7 @@ order: 1
 - **Value handling**: `formatValue()`, `parseValue()`, `predictDataType()`
 - **Row data**: `useSearching()`, `useFiltering()`, `useSorting()`, `useGrouping()`, `useSummaries()`
 - **Files**: `FileModel`, `useFiles()`, `uploadFile()`, `deleteFile()`
-- **Validation**: `useZod()`, `buildZodFromJson()`, ArkType helpers
+- **Validation**: `useZodOld()`, `buildZodFromJson()`, Zod & ArkType translation helpers (form validation `useValidation()` lives in `libs/UI`)
 - **Utilities**: `getFast()`, `setFast()`, `generateUUID()`, `cleanValue()`, `isNumeric()`, etc.
 
 ## Notable constraints
@@ -31,7 +31,7 @@ order: 1
 - Worker-based search/sort/group: commented out; runs in-process
 - Grouping: initial collapse does not work for nested groups
 - Default `deleteFile()`: only logs; does not send delete request
-- `useZod()`: depends on `libs/UI` (validation store)
+- Form validation (`useValidation()`): lives in `libs/UI` (validation store)
 
 ## Assumptions / TODO
 
@@ -41,6 +41,6 @@ order: 1
 
 - `libs/Utilities/nuxt.config.ts`, `config.ts`, `modules/utilities.module.ts`
 - `libs/Utilities/app/composables/useFiltering.ts`, `useSearching.ts`, `useSorting.ts`, `useGrouping.ts`
-- `libs/Utilities/app/composables/useSummaries.ts`, `useFiles.ts`, `useZod.ts`
+- `libs/Utilities/app/composables/useSummaries.ts`, `useFiles.ts`, `useZodOld.ts`
 - `libs/Utilities/app/models/file.model.ts`, `app/utils/upload-file.ts`, `delete-file.ts`
 - `libs/Core/utilities-config.ts`, `utilities-config.ts`

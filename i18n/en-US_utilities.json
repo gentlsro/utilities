@@ -255,8 +255,12 @@
       "constraint": "Must satisfy: {constraint}",
       "minLength": "Must be at least {min} characters",
       "maxLength": "Must be at most {max} characters",
+      "exactLength": "Must be exactly {length} characters",
       "min": "Must be at least {min}",
+      "minExclusive": "Must be greater than {min}",
       "max": "Must be at most {max}",
+      "maxExclusive": "Must be less than {max}",
+      "oneOf": "Expected one of the values: {expected}",
       "email": "Invalid email address",
       "url": "Invalid URL",
       "uuid": "Invalid UUID",
@@ -285,7 +289,8 @@
       "array": "an array",
       "null": "null",
       "undefined": "undefined",
-      "integer": "an integer"
+      "integer": "an integer",
+      "date": "a date"
     }
   },
   "mimetype": {

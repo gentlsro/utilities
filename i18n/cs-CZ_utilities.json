@@ -162,12 +162,12 @@
         "array": {
           "exact": "Pole musí obsahovat přesně {minimum} prvek/prvků",
           "inclusive": "Pole musí obsahovat alespoň {minimum} prvek/prvků",
-          "not_inclusive": "Pole musí obsahovat alespoň {minimum} prvek/prvků"
+          "not_inclusive": "Pole musí obsahovat více než {minimum} prvek/prvků"
         },
         "string": {
           "exact": "Text musí obsahovat přesně {minimum} znak/znaků",
           "inclusive": "Text musí obsahovat alespoň {minimum} znak/znaků",
-          "not_inclusive": "Text musí obsahovat alespoň {minimum} znak/znaků"
+          "not_inclusive": "Text musí obsahovat více než {minimum} znak/znaků"
         },
         "number": {
           "exact": "Číslo musí být přesně {minimum}",
@@ -255,8 +255,12 @@
       "constraint": "Musí splňovat: {constraint}",
       "minLength": "Musí obsahovat alespoň {min} znaků",
       "maxLength": "Musí obsahovat nejvýše {max} znaků",
+      "exactLength": "Musí obsahovat přesně {length} znaků",
       "min": "Musí být alespoň {min}",
+      "minExclusive": "Musí být více než {min}",
       "max": "Musí být nejvýše {max}",
+      "maxExclusive": "Musí být méně než {max}",
+      "oneOf": "Očekává se jedna z hodnot: {expected}",
       "email": "Neplatná e-mailová adresa",
       "url": "Neplatná URL",
       "uuid": "Neplatný UUID",
@@ -285,7 +289,8 @@
       "array": "pole",
       "null": "null",
       "undefined": "undefined",
-      "integer": "celé číslo"
+      "integer": "celé číslo",
+      "date": "datum"
     }
   },
   "mimetype": {
