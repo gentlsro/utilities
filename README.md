@@ -13,6 +13,12 @@ On Nuxt 4.7, apps that previously inherited version 5 defaults (including typed 
 can keep them by setting `future: { compatibilityVersion: 5 }` in the app. Set
 `experimental: { nitroAutoImports: true }` too if the app relies on Nitro auto-imports in that mode.
 
+## Type checking
+
+Run `bun run typecheck` from the layer checkout. Nuxt adds the [Vue content mapper](https://github.com/vuejs/language-tools/pull/6170)
+to the generated app config only when this layer is the root. TypeScript 7.1 checks all four Nuxt projects.
+The API catalog uses the TypeScript 6 JavaScript API under the `typescript-browser` alias.
+
 ## API catalog
 
 Run the catalog from the consuming Nuxt app with Bun and Vue installed.
