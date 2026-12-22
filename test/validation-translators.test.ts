@@ -43,6 +43,10 @@ describe('translateZodIssue', () => {
     expect(zodMessage(z.bigint().min(5n), 1n)).toBe('Číslo musí být větší nebo rovno 5')
   })
 
+  it('is the error map of every schema, without the schema naming it', () => {
+    expect(z.string().length(5).safeParse('ab').error?.issues[0]?.message).toBe('Text must contain exactly 5 character(s)')
+  })
+
   it('falls back to Zod messages for unmapped formats and preserves custom schema messages', () => {
     expect(zodMessage(z.ipv4(), 'not-an-ip')).toBe('Invalid IPv4 address')
     expect(zodMessage(z.email('Ask the account owner'), 'bad')).toBe('Ask the account owner')
