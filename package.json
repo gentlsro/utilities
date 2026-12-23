@@ -2,6 +2,11 @@
   "name": "@gentl/utilities",
   "type": "module",
   "private": true,
+  "description": "Nuxt layer with shared app helpers: dates, formatting, filtering, sorting, validation and i18n",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gentlsro/utilities.git"
+  },
   "main": "./nuxt.config.ts",
   "gentl": {
     "nuxtLayer": {
