@@ -23,5 +23,5 @@ This layer has 138 callable or constructable exports. Pass several names in one 
 
 - `bun run catalog --recipe utilities/indexed-search` — Filter local rows as the query changes without rebuilding the search index on every keystroke.
 
-<!-- API digest d445c2706b42d10d4d23e50b93c79ef731051aab2cb6906ecde82892e5df0849 -->
+<!-- API digest 96e7726b82410cee5c84b550e63fa283ac36eb1b6e2f0afb1b709f0648cc4cb4 -->
 <!-- gentl-catalog:end -->
