@@ -80,6 +80,8 @@ export async function prepareLocalNuxtLayers(nuxt: Nuxt) {
         layer.meta?.name === 'ui' || layer.meta?.name === 'utilities' || isLocalLibLayer(rootDir, layer.cwd)
       ))
       .map(layer => layer.cwd)
+      // Installed packages belong to the package manager and need no build directory of their own
+      .filter(layerDir => !layerDir.split(/[\\/]/).includes('node_modules'))
       .filter(layerDir => existsSync(join(layerDir, 'package.json')))
       .filter(layerDir => !existsSync(join(layerDir, '.nuxt/tsconfig.app.json'))),
   ))

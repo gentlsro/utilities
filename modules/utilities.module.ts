@@ -33,10 +33,6 @@ function readExtensions(path: string) {
   return { comparators, dataTypes }
 }
 
-const CLIENT_UTILS_CONFIG = '#build/client-utilsConfig.ts'
-const COMPARATOR_ENUM = '#build/comparator-enum.ts'
-const DATA_TYPE = '#build/data-type.type.ts'
-
 function setAliasPaths(
   nuxt: Nuxt,
   alias: string,
@@ -78,6 +74,12 @@ export default utilsConfig
 export default defineNuxtModule({
   setup: async (_, nuxt) => {
     console.log('✔ Process Utilities...')
+
+    // Absolute, as worker builds do not resolve `#build` for an installed layer
+    const aliases = {
+      $comparatorEnum: resolve(nuxt.options.buildDir, 'comparator-enum.ts'),
+      $dataType: resolve(nuxt.options.buildDir, 'data-type.type.ts'),
+    }
 
     const configPaths = nuxt.options._layers
       .map(layer => resolve(layer.cwd, 'app', layer.cwd === currentDir ? 'config' : 'utilities-config'))
@@ -135,9 +137,8 @@ export type ExtendedDataType = DataType | SimpleDataType`
       if (config.resolve) {
         config.resolve.alias = {
           ...config.resolve.alias,
-          $utilsConfig: CLIENT_UTILS_CONFIG,
-          $comparatorEnum: COMPARATOR_ENUM,
-          $dataType: DATA_TYPE,
+          ...aliases,
+          $utilsConfig: resolve(nuxt.options.buildDir, 'client-utilsConfig.ts'),
         }
       }
     })
@@ -145,8 +146,7 @@ export type ExtendedDataType = DataType | SimpleDataType`
     nuxt.hook('nitro:config', nitroConfig => {
       nitroConfig.alias = {
         ...nitroConfig.alias,
-        $comparatorEnum: COMPARATOR_ENUM,
-        $dataType: DATA_TYPE,
+        ...aliases,
       }
     })
   },
