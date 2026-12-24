@@ -1,8 +1,11 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { basename, relative, resolve } from 'node:path'
-import { babelParse, extractRuntimeEmits, parse, resolveTypeElements, walk } from 'vue/compiler-sfc'
+import { babelParse, extractRuntimeEmits, parse, registerTS, resolveTypeElements, walk } from 'vue/compiler-sfc'
 import { buildDir, paths, root, ts } from './project.mjs'
 import { readDefaults } from './defaults.mjs'
+
+// Vue also needs the host’s JavaScript compiler to resolve imported prop types.
+registerTS(() => ts)
 
 export function createReader(files) {
   const options = {
