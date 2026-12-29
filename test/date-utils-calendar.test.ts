@@ -1,6 +1,4 @@
-import type { Datetime } from '../shared/types/datetime.type'
 import { afterAll, describe, expect, it, vi } from 'vitest'
-import { toValue } from 'vue'
 import { useDateUtils } from '../app/composables/useDateUtils'
 import { $date } from '../shared/utils/$date'
 
@@ -13,19 +11,12 @@ const ORIGINAL_TZ = process.env.TZ
 process.env.TZ = 'Europe/Prague'
 
 afterAll(() => {
+  vi.useRealTimers()
   process.env.TZ = ORIGINAL_TZ
 })
 
-// Nuxt auto-imports in application code (`$date()` is "now" without arguments)
-const NOW = '2026-09-14 01:30:00'
-const NOW_INSTANT = $date(NOW).valueOf()
-
-vi.stubGlobal('toValue', toValue)
-vi.stubGlobal('$date', (date?: Datetime, options?: { utc?: boolean }, strict?: boolean) => {
-  return date === undefined || date === null
-    ? $date(NOW_INSTANT, options)
-    : $date(date, options, strict)
-})
+// The clock itself is set: the application code gets `$date` from Nuxt's auto-imports, which a stub does not replace
+vi.useFakeTimers({ toFake: ['Date'], now: $date('2026-09-14 01:30:00').valueOf() })
 
 const {
   formatDate,
