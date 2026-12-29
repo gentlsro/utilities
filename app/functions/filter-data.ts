@@ -10,7 +10,7 @@ import type { ObjectKey } from '../../shared/types/object-key.type'
 import { isSameDay, localTimeZone, toZonedDateTime } from '../../shared/utils/date'
 import { isSerializedInstant } from '../../shared/utils/is-wall-clock-date'
 import { isBooleanDataType, parseBool } from '../utils/boolean-value'
-import { transliterate } from '../utils/transliterate'
+import { transliterateText } from '../utils/transliterate'
 
 export function getFilterRowValue<T extends IItem>(
   row: T,
@@ -460,7 +460,7 @@ export function filterData<T extends IItem = IItem>(options: IFilterDataOptions<
     onInvalid,
   } = options
 
-  const textFnc = useTransliterate ? transliterate : normalizeText
+  const textFnc = useTransliterate ? transliterateText : normalizeText
   const preparedFilters = filters.map(filter => ({
     filter,
     prepared: prepareFilter({ ...options, comparator: filter.comparator, dataType: filter.dataType, textFnc }),

@@ -6,7 +6,7 @@ import type { IItem } from '../../shared/types/item.type'
 
 // Functions
 import { useText } from './useText'
-import { transliterate } from '../utils/transliterate'
+import { transliterateText } from '../utils/transliterate'
 
 export function removeDots(str: string) {
   return str.replace(/\./g, '')
@@ -39,10 +39,8 @@ export function useSearching() {
   const rC = useRuntimeConfig()
   const { normalizeText } = useText()
 
-  const normalizeTransliterated = (text: string) => normalizeText(transliterate(text, { returnUnmatched: true }))
-
   function normalizer(custom?: (value: string) => string) {
-    return custom ?? (rC.public.transliterate ? normalizeTransliterated : normalizeText)
+    return custom ?? (rC.public.transliterate ? transliterateText : normalizeText)
   }
 
   function buildIndex<T extends IItem>(payload: SearchSource<T>) {

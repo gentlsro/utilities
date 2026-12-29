@@ -1,3 +1,5 @@
+import { normalizeText } from '../../shared/utils/normalize-text'
+
 const latinByCharacter = new Map<string, string>([
   ['А', 'a'],
   ['а', 'a'],
@@ -95,4 +97,16 @@ export function transliterate(
   }
 
   return result
+}
+
+/**
+ * Text as searching and filtering compare it when `transliterate` is on: Cyrillic becomes latin and the letters
+ * the transliteration does not map keep their base letter (í is i, not dropped), so "prijem" finds "Příjem"
+ */
+export function transliterateText(text: string): string {
+  if (typeof text !== 'string') {
+    return text
+  }
+
+  return normalizeText(transliterate(text, { returnUnmatched: true }))
 }

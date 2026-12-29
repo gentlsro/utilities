@@ -12,7 +12,7 @@ import { getDateTypes, getNumberDataTypes } from '../utils/data-types'
 // Functions
 import { useText } from './useText'
 import { filterData as filterDataCore, handleFilterData } from '../functions/filter-data'
-import { transliterate } from '../utils/transliterate'
+import { transliterateText } from '../utils/transliterate'
 
 type IFilter<T> = Pick<
   FilterItem<T>,
@@ -87,7 +87,7 @@ export function useFiltering() {
       rowValue,
       value,
       dataType,
-      textFnc: options.transliterate ? transliterate : normalizeText,
+      textFnc: options.transliterate ? transliterateText : normalizeText,
       useUtc: options.useUtc,
       timeZone: options.timeZone,
       dateTypes: options.dateTypes ?? getDateTypes(),
