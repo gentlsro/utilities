@@ -8,6 +8,7 @@ import type { IItem } from '../../shared/types/item.type'
 // Models
 import type { FilterItem } from '../models/filter-item.model'
 import { getDateTypes } from '../utils/data-types'
+import { transliterateText } from '../utils/transliterate'
 
 // Functions
 import { useText } from './useText'
@@ -75,7 +76,7 @@ export function useFiltering() {
     } = {},
   ) => {
     const textFnc = options.transliterate
-      ? transliterate
+      ? transliterateText
       : normalizeText
 
     const dateTypes = options.dateTypes ?? getDateTypes()

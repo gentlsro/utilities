@@ -9,7 +9,7 @@ import type { ObjectKey } from '../../shared/types/object-key.type'
 
 // Functions
 import { useText } from './useText'
-import { transliterate } from '../utils/transliterate'
+import { transliterateText } from '../utils/transliterate'
 
 export function removeDots(str: string) {
   return str.replace(/\./g, '')
@@ -48,11 +48,7 @@ export function useSearching() {
       _extra,
     } = payload
 
-    // (transliterated, Cyrillic becomes latin and the letters it does not map keep their base letter: í is i, not
-    // dropped, so "tlaci" finds "Tlačítko")
-    const normalizeFnc = payload.normalizeFnc ?? (shouldTransliterate
-      ? (text: string) => normalizeText(transliterate(text, { returnUnmatched: true }))
-      : normalizeText)
+    const normalizeFnc = payload.normalizeFnc ?? (shouldTransliterate ? transliterateText : normalizeText)
 
     const search = normalizeFnc(searchString)
     const optionsClone = klona(fuseOptions)

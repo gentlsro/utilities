@@ -8,7 +8,7 @@ import type { ObjectKey } from '../../shared/types/object-key.type'
 
 // Functions
 import { $date } from '../../shared/utils/$date'
-import { transliterate } from '../utils/transliterate'
+import { transliterateText } from '../utils/transliterate'
 
 export type IFilterDataItem<T extends IItem = IItem> = {
   field: ObjectKey<T>
@@ -244,7 +244,7 @@ export function filterData<T extends IItem = IItem>(options: IFilterDataOptions<
     dateTypes,
   } = options
 
-  const textFnc = useTransliterate ? transliterate : normalizeText
+  const textFnc = useTransliterate ? transliterateText : normalizeText
 
   return data.filter(row => {
     let valid = true
