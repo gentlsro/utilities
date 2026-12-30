@@ -16,12 +16,12 @@ From a prepared Nuxt host, run `bun run catalog generateUUID` or `bun run catalo
 If the host has no catalog script, run `bun <Utilities directory>/scripts/catalog.mjs` with the same arguments.
 Read `signatures` and check `autoImport` before using a helper. When names overlap, use `exportName` and `importFrom` for an explicit import.
 
-This layer has 138 callable or constructable exports. Pass several names in one command to share compiler work.
+This layer has 139 callable or constructable exports. Pass several names in one command to share compiler work.
 
 - `generateUUID` ([source](shared/utils/generate-uuid.ts))
 - `useSearching` ([source](app/composables/useSearching.ts))
 
 - `bun run catalog --recipe utilities/indexed-search` — Filter local rows as the query changes without rebuilding the search index on every keystroke.
 
-<!-- API digest 96e7726b82410cee5c84b550e63fa283ac36eb1b6e2f0afb1b709f0648cc4cb4 -->
+<!-- API digest fcbf315285f44a486eeb87bda70499e1cfc5f3e2c975f76a91b3eb8de0952456 -->
 <!-- gentl-catalog:end -->

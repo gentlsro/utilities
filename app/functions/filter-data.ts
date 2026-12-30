@@ -70,6 +70,8 @@ type IPreparedFilter = Pick<IFilterReadOptions, 'useUtc' | 'timeZone'> & {
   dataType?: ExtendedDataType
   kind?: IFilterValueKind
   textFnc: (text: string) => string
+  /** The patterns of `like` read so far, by their text: the same few are tested against every row */
+  likePatterns: Map<string, RegExp>
 }
 
 // Built-in date types. `useFiltering` adds the app-extended list
@@ -92,6 +94,8 @@ const TEXT_COMPARATORS = new Set<ComparatorEnum>([
   ComparatorEnum.NOT_ENDS_WITH,
   ComparatorEnum.CONTAINS,
   ComparatorEnum.NOT_CONTAINS,
+  ComparatorEnum.LIKE,
+  ComparatorEnum.NOT_LIKE,
 ])
 
 function getFilterValueKind(
@@ -217,7 +221,7 @@ function isRowValueIn(filter: IPreparedFilter, rowValue: any, value: any) {
     return rowValues.some(val => isEqualParsed(parseFilterValue(val, filter), parsedValue, filter.kind))
   }
 
-  const normalize = (val: any) => filter.textFnc((val ?? '').toString())
+  const normalize = (val: any) => normalizeFilterText(filter, val)
   const normalizedValue = normalize(value)
 
   return rowValues.some(val => normalize(val) === normalizedValue)
@@ -242,9 +246,65 @@ function isSameList(filter: IPreparedFilter, rowValue: any, value: any) {
     && rowItems.every(rowItem => items.some(item => isSame(rowItem, item)))
 }
 
+/**
+ * The text a value is compared by. The normalization drops punctuation, so text that is nothing else (`+`, `%`) stays
+ * as it is: as an empty text, it would match every row
+ */
+function normalizeFilterText(filter: IPreparedFilter, value: any) {
+  const text: string = (value ?? '').toString()
+
+  const normalized = filter.textFnc(text)
+
+  return normalized.trim() ? normalized : text.toLowerCase()
+}
+
+/** Text with its case and diacritics normalized character by character, so punctuation stays */
+function normalizeKeepingPunctuation(filter: IPreparedFilter, text: string) {
+  return Array.from(text.normalize('NFC'), char => filter.textFnc(char) || char.toLowerCase()).join('')
+}
+
+/**
+ * Whether the text matches an SQL `LIKE` pattern as a whole: `%` is any run of characters, `_` one character and a
+ * backslash makes the next character literal
+ */
+function isLike(filter: IPreparedFilter, rowValue: any, value: any) {
+  if (isNil(rowValue)) {
+    return false
+  }
+
+  const text: string = (value ?? '').toString()
+  let pattern = filter.likePatterns.get(text)
+
+  if (!pattern) {
+    const source = text.replace(/\\([\s\S])|([%_])|([^\\%_]+|\\)/g, (_, escaped, wildcard, literal) => {
+      if (wildcard) {
+        return wildcard === '%' ? '[\\s\\S]*' : '[\\s\\S]'
+      }
+
+      return normalizeKeepingPunctuation(filter, escaped ?? literal).replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&')
+    })
+
+    pattern = new RegExp(`^${source}$`, 'u')
+    filter.likePatterns.set(text, pattern)
+  }
+
+  return pattern.test(normalizeKeepingPunctuation(filter, rowValue.toString()))
+}
+
 function compareText(filter: IPreparedFilter, rowValue: any, value: any) {
-  const rowText = filter.textFnc((rowValue ?? '').toString())
-  const text = filter.textFnc((value ?? '').toString())
+  if (filter.comparator === ComparatorEnum.LIKE) {
+    return isLike(filter, rowValue, value)
+  }
+
+  if (filter.comparator === ComparatorEnum.NOT_LIKE) {
+    return !isLike(filter, rowValue, value)
+  }
+
+  const text = normalizeFilterText(filter, value)
+  // A filter of punctuation only is looked for in the row's text as it is written
+  const rowText = filter.textFnc(text).trim()
+    ? normalizeFilterText(filter, rowValue)
+    : (rowValue ?? '').toString().toLowerCase()
 
   switch (filter.comparator) {
     case ComparatorEnum.STARTS_WITH:
@@ -268,7 +328,7 @@ function compareText(filter: IPreparedFilter, rowValue: any, value: any) {
 }
 
 function compareFilterValue(filter: IPreparedFilter, rowValue: any, value: any) {
-  const { comparator, dataType, kind, textFnc } = filter
+  const { comparator, dataType, kind } = filter
 
   // List comparators compare whole values (not substrings) and handle array
   // row values, which the string normalization below would join together
@@ -283,7 +343,7 @@ function compareFilterValue(filter: IPreparedFilter, rowValue: any, value: any) 
     return isSameList(filter, rowValue, value)
   }
 
-  if (kind === 'number' && TEXT_COMPARATORS.has(comparator)) {
+  if ((!kind || kind === 'number') && TEXT_COMPARATORS.has(comparator)) {
     return compareText(filter, rowValue, value)
   }
 
@@ -291,8 +351,8 @@ function compareFilterValue(filter: IPreparedFilter, rowValue: any, value: any) 
   let formattedValue = parseFilterValue(value, filter)
 
   if (dataType === 'string' || dataType === 'stringSimple') {
-    formattedRowValue = textFnc((formattedRowValue ?? '').toString()) || undefined
-    formattedValue = textFnc((formattedValue ?? '').toString()) || undefined
+    formattedRowValue = normalizeFilterText(filter, formattedRowValue) || undefined
+    formattedValue = normalizeFilterText(filter, formattedValue) || undefined
   }
 
   if (TEXT_COMPARATORS.has(comparator)) {
@@ -427,6 +487,7 @@ function prepareFilter(payload: IFilterReadOptions & {
     // The timestamp formatter always displays UTC, even when datetime is local.
     useUtc: dataType === 'timestamp' || dataType === 'timestampSimple' ? true : useUtc,
     timeZone,
+    likePatterns: new Map(),
   }
 }
 

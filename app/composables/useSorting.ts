@@ -1,5 +1,7 @@
 // TODO: Fix worker version
 
+import { get, isNil } from '../../shared/utils/object-path'
+
 // Types
 import type { IItem } from '../../shared/types/item.type'
 
@@ -18,7 +20,23 @@ const SORT_MAP = { asc: 1, desc: -1 }
 // A plain number in a string ('188', '-3.5'): PostgreSQL sends numeric and bigint columns this way
 const NUMERIC_STRING = /^\s*[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?\s*$/i
 
-function compareValues(aValue: any, bValue: any) {
+function isEmptyValue(value: any) {
+  return isNil(value) || value === ''
+}
+
+/** Compares two values in the given direction. Empty values are last in both directions */
+function compareValues(aValue: any, bValue: any, direction: number) {
+  const isAEmpty = isEmptyValue(aValue)
+  const isBEmpty = isEmptyValue(bValue)
+
+  if (isAEmpty || isBEmpty) {
+    return Number(isAEmpty) - Number(isBEmpty)
+  }
+
+  return compareFilledValues(aValue, bValue) * direction
+}
+
+function compareFilledValues(aValue: any, bValue: any) {
   if (typeof aValue === 'string' && typeof bValue === 'string') {
     if (NUMERIC_STRING.test(aValue) && NUMERIC_STRING.test(bValue)) {
       return Math.sign(Number(aValue) - Number(bValue))
@@ -85,19 +103,20 @@ export function useSorting() {
     values.sort((a, b) => {
       for (let idx = 0; idx < groups.length; idx++) {
         const g = groups[idx] as GroupItem<T>
-        const compared = compareValues(a.valueByGroupName[g.name], b.valueByGroupName[g.name])
+        const compared = compareValues(a.valueByGroupName[g.name], b.valueByGroupName[g.name], SORT_MAP[g.sort || 'asc'])
 
         if (compared) {
-          return compared * SORT_MAP[g.sort || 'asc']
+          return compared
         }
       }
 
       for (let idx = 0; idx < sortCols.length; idx++) {
         const s = sortCols[idx] as SortItem<T>
-        const compared = compareValues(a.valueByColumnName[s.name as string], b.valueByColumnName[s.name as string])
+        const name = s.name as string
+        const compared = compareValues(a.valueByColumnName[name], b.valueByColumnName[name], SORT_MAP[s.sort || 'asc'])
 
         if (compared) {
-          return compared * SORT_MAP[s.sort || 'asc']
+          return compared
         }
       }
 
